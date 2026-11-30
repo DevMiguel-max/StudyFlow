@@ -36,7 +36,7 @@ fun AppNavigation(
         return
     }
 
-    val startDestination = if (isConsentCompleted == true) "login" else "welcome_consent"
+    val startDestination = if (isConsentCompleted == true) "login" else "welcome"
     
     val showBottomBar = currentRoute?.startsWith("home") == true || 
                         currentRoute?.startsWith("subjects") == true ||
@@ -65,7 +65,8 @@ fun AppNavigation(
             popEnterTransition = { fadeIn(animationSpec = tween(300)) },
             popExitTransition = { fadeOut(animationSpec = tween(300)) + scaleOut(targetScale = 0.95f) }
         ) {
-            composable("welcome_consent") { WelcomeConsentScreen(navController) }
+            composable("welcome") { WelcomeScreen(navController) }
+            composable("welcome_consent") { WelcomeScreen(navController) }
             composable("onboarding") { OnboardingScreen(navController) }
             composable("login") { LoginScreen(navController) }
             composable("signup") { SignUpScreen(navController) }

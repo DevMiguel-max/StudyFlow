@@ -10,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.studyflow.app.domain.manager.PrivacyManager
 import com.studyflow.app.domain.repository.AuthRepository
 import com.studyflow.app.domain.repository.AuthUser
 import com.studyflow.app.domain.repository.StudyFlowRepository
@@ -32,7 +33,8 @@ data class AuthState(
 
 class AuthViewModel(
     private val repository: AuthRepository,
-    private val studyFlowRepository: StudyFlowRepository? = null
+    private val studyFlowRepository: StudyFlowRepository? = null,
+    private val privacyManager: PrivacyManager? = null
 ) : ViewModel() {
     val currentUser: StateFlow<AuthUser?> = repository.currentUser
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
@@ -102,6 +104,7 @@ class AuthViewModel(
             val result = repository.signInWithEmail(email, pass)
             if (result.isSuccess) {
                 syncLocalProfileOnAuthSuccess(result.getOrNull())
+                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_EMAIL)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))
@@ -115,6 +118,7 @@ class AuthViewModel(
             val result = repository.signUpWithEmail(email, pass)
             if (result.isSuccess) {
                 syncLocalProfileOnAuthSuccess(result.getOrNull())
+                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_EMAIL)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))
@@ -203,6 +207,7 @@ class AuthViewModel(
             val result = repository.signInWithGoogle(idToken)
             if (result.isSuccess) {
                 syncLocalProfileOnAuthSuccess(result.getOrNull())
+                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_GOOGLE)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))

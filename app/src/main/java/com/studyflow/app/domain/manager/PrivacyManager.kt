@@ -36,12 +36,17 @@ class PrivacyManager(private val context: Context) {
         const val AGE_GROUP_TEEN_12_17 = "TEEN_12_17"
         const val AGE_GROUP_ADULT_18_PLUS = "ADULT_18_PLUS"
 
+        const val AUTH_PROVIDER_GOOGLE = "GOOGLE"
+        const val AUTH_PROVIDER_APPLE = "APPLE"
+        const val AUTH_PROVIDER_EMAIL = "EMAIL"
+
         private val KEY_AI_CONSENT_DECISION_MADE = booleanPreferencesKey("ai_consent_decision_made")
         private val KEY_AI_CONSENT_GRANTED = booleanPreferencesKey("ai_consent_granted")
         private val KEY_ANALYTICS_OPT_IN = booleanPreferencesKey("analytics_opt_in")
         private val KEY_AGE_GROUP = stringPreferencesKey("age_group")
         private val KEY_TERMS_ACCEPTED_VERSION = stringPreferencesKey("terms_accepted_version")
         private val KEY_TERMS_ACCEPTED_TIMESTAMP = longPreferencesKey("terms_accepted_timestamp")
+        private val KEY_LAST_AUTH_PROVIDER = stringPreferencesKey("last_auth_provider")
     }
 
     val aiConsentDecisionMade: Flow<Boolean> = context.privacyDataStore.data.map {
@@ -70,10 +75,20 @@ class PrivacyManager(private val context: Context) {
         it[KEY_TERMS_ACCEPTED_TIMESTAMP] ?: 0L
     }
 
+    val lastAuthProvider: Flow<String?> = context.privacyDataStore.data.map {
+        it[KEY_LAST_AUTH_PROVIDER]
+    }
+
     val isConsentAndAgeCompleted: Flow<Boolean> = context.privacyDataStore.data.map { prefs ->
         val group = prefs[KEY_AGE_GROUP]
         val timestamp = prefs[KEY_TERMS_ACCEPTED_TIMESTAMP] ?: 0L
         !group.isNullOrBlank() && group != AGE_GROUP_UNDER_12 && timestamp > 0L
+    }
+
+    suspend fun setLastAuthProvider(provider: String) {
+        context.privacyDataStore.edit { prefs ->
+            prefs[KEY_LAST_AUTH_PROVIDER] = provider
+        }
     }
 
     suspend fun setAiConsent(granted: Boolean) {

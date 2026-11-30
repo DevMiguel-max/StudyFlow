@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
 import android.util.Patterns
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,14 +27,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -43,6 +54,9 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Co
 import com.studyflow.app.R
 import com.studyflow.app.domain.manager.AgeGroup
 import com.studyflow.app.domain.manager.PrivacyManager
+import com.studyflow.app.presentation.theme.Slate900
+import com.studyflow.app.presentation.theme.StudyFlowTheme
+import com.studyflow.app.presentation.viewmodel.AuthState
 import com.studyflow.app.presentation.viewmodel.AuthViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -102,42 +116,126 @@ internal fun launchGoogleSignIn(
 }
 
 @Composable
+fun LastUsedBadge(
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.testTag("badge_last_used"),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.background)
+    ) {
+        Text(
+            text = "Último usado",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 0.2.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
 fun GoogleSignInButton(
     text: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    isLastUsed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(56.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+    Box(modifier = modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_google),
-                contentDescription = "Google",
-                tint = Color.Unspecified,
-                modifier = Modifier.size(22.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_google),
+                    contentDescription = "Google",
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        if (isLastUsed) {
+            LastUsedBadge(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-12).dp, y = (-10).dp)
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+        }
+    }
+}
+
+@Composable
+fun AppleSignInButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    isLastUsed: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val isDark = isSystemInDarkTheme()
+    val containerColor = if (isDark) Color.White else Slate900
+    val contentColor = if (isDark) Slate900 else Color.White
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = containerColor,
+                contentColor = contentColor
+            )
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_apple),
+                    contentDescription = "Apple",
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        if (isLastUsed) {
+            LastUsedBadge(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-12).dp, y = (-10).dp)
             )
         }
     }
@@ -147,24 +245,16 @@ fun GoogleSignInButton(
 @Composable
 fun LoginScreen(
     navController: NavController,
-    viewModel: AuthViewModel = koinViewModel()
+    viewModel: AuthViewModel = koinViewModel(),
+    privacyManager: PrivacyManager = koinInject()
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-
     val state by viewModel.state.collectAsState()
     val currentUser by viewModel.currentUser.collectAsState()
+    val lastAuthProvider by privacyManager.lastAuthProvider.collectAsState(initial = null)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-
-    val isEmailValid = email.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val emailError = if (email.isNotEmpty() && !isEmailValid) "E-mail inválido" else null
-
-    val isPasswordValid = password.length >= 6
-    val passwordError = if (password.isNotEmpty() && !isPasswordValid) "A senha deve ter no mínimo 6 caracteres" else null
-
-    val isLoginFormValid = isEmailValid && isPasswordValid
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showEmailModal by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentUser) {
         if (currentUser != null) {
@@ -174,65 +264,395 @@ fun LoginScreen(
         }
     }
 
-    Scaffold { padding ->
-        Column(
+    LoginScreenContent(
+        state = state,
+        lastAuthProvider = lastAuthProvider,
+        snackbarHostState = snackbarHostState,
+        onGoogleClick = {
+            viewModel.clearError()
+            launchGoogleSignIn(context, viewModel, scope)
+        },
+        onAppleClick = {
+            viewModel.clearError()
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar("Login com Apple estará disponível em breve no Android.")
+            }
+        },
+        onEmailLinkClick = {
+            viewModel.clearError()
+            showEmailModal = true
+        },
+        onOfflineClick = {
+            navController.navigate("home") {
+                popUpTo("login") { inclusive = true }
+            }
+        },
+        onPrivacyPolicyClick = { navController.navigate("privacy_policy") },
+        onTermsOfServiceClick = { navController.navigate("terms_of_service") }
+    )
+
+    if (showEmailModal) {
+        EmailAuthModalSheet(
+            state = state,
+            onDismiss = {
+                showEmailModal = false
+                viewModel.clearError()
+            },
+            onSignIn = { email, password -> viewModel.signInWithEmail(email, password) },
+            onSignUp = { email, password -> viewModel.signUpWithEmail(email, password) },
+            onClearError = { viewModel.clearError() },
+            onRecoverPassword = {
+                showEmailModal = false
+                viewModel.clearError()
+                navController.navigate("recover_password")
+            }
+        )
+    }
+}
+
+@Composable
+internal fun LoginScreenContent(
+    state: AuthState,
+    lastAuthProvider: String?,
+    snackbarHostState: SnackbarHostState,
+    onGoogleClick: () -> Unit,
+    onAppleClick: () -> Unit,
+    onEmailLinkClick: () -> Unit,
+    onOfflineClick: () -> Unit,
+    onPrivacyPolicyClick: () -> Unit,
+    onTermsOfServiceClick: () -> Unit
+) {
+    Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 32.dp)
+        ) {
+            val isCompactHeight = maxHeight < 520.dp
+
+            if (isCompactHeight) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    LoginHeroSection(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                    )
+                    LoginActionsSection(
+                        state = state,
+                        lastAuthProvider = lastAuthProvider,
+                        onGoogleClick = onGoogleClick,
+                        onAppleClick = onAppleClick,
+                        onEmailLinkClick = onEmailLinkClick,
+                        onOfflineClick = onOfflineClick,
+                        onPrivacyPolicyClick = onPrivacyPolicyClick,
+                        onTermsOfServiceClick = onTermsOfServiceClick,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Metade superior (50%): Imagem alinhada à identidade visual do StudyFlow
+                    LoginHeroSection(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+
+                    // Metade inferior (50%): Botões principais, links e rodapé legal
+                    LoginActionsSection(
+                        state = state,
+                        lastAuthProvider = lastAuthProvider,
+                        onGoogleClick = onGoogleClick,
+                        onAppleClick = onAppleClick,
+                        onEmailLinkClick = onEmailLinkClick,
+                        onOfflineClick = onOfflineClick,
+                        onPrivacyPolicyClick = onPrivacyPolicyClick,
+                        onTermsOfServiceClick = onTermsOfServiceClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoginHeroSection(
+    modifier: Modifier = Modifier
+) {
+    val backgroundColor = MaterialTheme.colorScheme.background
+    Box(modifier = modifier) {
+        Image(
+            painter = painterResource(id = R.drawable.img_login_hero),
+            contentDescription = "Ilustração de estudos StudyFlow",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, backgroundColor)
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun LoginActionsSection(
+    state: AuthState,
+    lastAuthProvider: String?,
+    onGoogleClick: () -> Unit,
+    onAppleClick: () -> Unit,
+    onEmailLinkClick: () -> Unit,
+    onOfflineClick: () -> Unit,
+    onPrivacyPolicyClick: () -> Unit,
+    onTermsOfServiceClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.weight(0.5f))
+
+        // 1º Botão Principal: Continuar com Google
+        GoogleSignInButton(
+            text = "Continuar com Google",
+            onClick = onGoogleClick,
+            enabled = !state.isLoading,
+            isLastUsed = lastAuthProvider == PrivacyManager.AUTH_PROVIDER_GOOGLE,
+            modifier = Modifier.testTag("button_continue_google")
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 2º Botão Principal: Continuar com Apple
+        AppleSignInButton(
+            text = "Continuar com Apple",
+            onClick = onAppleClick,
+            enabled = !state.isLoading,
+            isLastUsed = lastAuthProvider == PrivacyManager.AUTH_PROVIDER_APPLE,
+            modifier = Modifier.testTag("button_continue_apple")
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Link simples embaixo: Continuar com email
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            TextButton(
+                onClick = onEmailLinkClick,
+                enabled = !state.isLoading,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("link_continue_email")
+            ) {
+                Text(
+                    text = "Continuar com email",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (lastAuthProvider == PrivacyManager.AUTH_PROVIDER_EMAIL) {
+                Spacer(modifier = Modifier.width(4.dp))
+                LastUsedBadge()
+            }
+        }
+
+        // Link discreto: Continuar Offline
+        TextButton(
+            onClick = onOfflineClick,
+            enabled = !state.isLoading,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("link_continue_offline")
+        ) {
+            Text(
+                text = "Continuar Offline",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (state.isLoading) {
+            Spacer(modifier = Modifier.height(8.dp))
+            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+        }
+
+        if (state.error != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = state.error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Rodapé jurídico em letra pequena
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Política de Privacidade",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = 0.sp,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = !state.isLoading, onClick = onPrivacyPolicyClick)
+                    .padding(horizontal = 8.dp, vertical = 10.dp)
+                    .testTag("link_footer_privacy_policy")
+            )
+            Text(
+                text = "•",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Termos de Uso",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = 0.sp,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = !state.isLoading, onClick = onTermsOfServiceClick)
+                    .padding(horizontal = 8.dp, vertical = 10.dp)
+                    .testTag("link_footer_terms_of_service")
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EmailAuthModalSheet(
+    state: AuthState,
+    onDismiss: () -> Unit,
+    onSignIn: (email: String, password: String) -> Unit,
+    onSignUp: (email: String, password: String) -> Unit,
+    onClearError: () -> Unit,
+    onRecoverPassword: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isCreateAccountMode by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
+
+    val isEmailValid = email.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val emailError = if (email.isNotEmpty() && !isEmailValid) "E-mail inválido" else null
+
+    val isPasswordValid = password.length >= 6
+    val passwordError = if (password.isNotEmpty() && !isPasswordValid) "A senha deve ter no mínimo 6 caracteres" else null
+
+    val isConfirmValid = !isCreateAccountMode || (confirmPassword.isNotEmpty() && confirmPassword == password)
+    val confirmError = if (isCreateAccountMode && confirmPassword.isNotEmpty() && confirmPassword != password) {
+        "As senhas não coincidem"
+    } else null
+
+    val isFormValid = isEmailValid && isPasswordValid && isConfirmValid
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
             Text(
-                text = "StudyFlow",
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Faça login para continuar",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
+                text = if (isCreateAccountMode) "Criar conta com e-mail" else "Entrar com e-mail",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
 
-            // 1) Campo E-mail
+            Spacer(modifier = Modifier.height(16.dp))
+
             OutlinedTextField(
                 value = email,
                 onValueChange = {
                     email = it
-                    viewModel.clearError()
+                    onClearError()
                 },
                 label = { Text("E-mail") },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Email") },
+                leadingIcon = { Icon(Icons.Default.Email, contentDescription = "E-mail") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 isError = emailError != null,
                 supportingText = emailError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("modal_email_input"),
                 enabled = !state.isLoading
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 2) Campo Senha com botão mostrar/ocultar
             OutlinedTextField(
                 value = password,
                 onValueChange = {
                     password = it
-                    viewModel.clearError()
+                    onClearError()
                 },
                 label = { Text("Senha") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Senha") },
                 trailingIcon = {
-                    val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                    val description = if (passwordVisible) "Ocultar senha" else "Mostrar senha"
+                    val icon = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
+                    val desc = if (passwordVisible) "Ocultar senha" else "Mostrar senha"
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(imageVector = image, contentDescription = description)
+                        Icon(imageVector = icon, contentDescription = desc)
                     }
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -241,122 +661,140 @@ fun LoginScreen(
                 isError = passwordError != null,
                 supportingText = passwordError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("modal_password_input"),
                 enabled = !state.isLoading
             )
+
+            if (isCreateAccountMode) {
+                PasswordStrengthIndicator(password = password)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        onClearError()
+                    },
+                    label = { Text("Confirmar Senha") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Confirmar Senha") },
+                    trailingIcon = {
+                        val icon = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
+                        val desc = if (confirmPasswordVisible) "Ocultar senha" else "Mostrar senha"
+                        IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                            Icon(imageVector = icon, contentDescription = desc)
+                        }
+                    },
+                    visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    isError = confirmError != null,
+                    supportingText = confirmError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("modal_confirm_password_input"),
+                    enabled = !state.isLoading
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onRecoverPassword,
+                        enabled = !state.isLoading
+                    ) {
+                        Text("Esqueci a senha", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
 
             if (state.error != null) {
                 Text(
-                    text = state.error!!,
+                    text = state.error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            if (state.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            }
-
-            // 3) Botão "Entrar"
             Button(
-                onClick = { viewModel.signInWithEmail(email.trim(), password) },
+                onClick = {
+                    if (isCreateAccountMode) {
+                        onSignUp(email.trim(), password)
+                    } else {
+                        onSignIn(email.trim(), password)
+                    }
+                },
+                enabled = isFormValid && !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                enabled = isLoginFormValid && !state.isLoading
+                    .height(54.dp)
+                    .testTag("modal_email_submit_button"),
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Entrar", style = MaterialTheme.typography.titleMedium)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "ou",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            GoogleSignInButton(
-                text = "Entrar com o Google",
-                onClick = { launchGoogleSignIn(context, viewModel, scope) },
-                enabled = !state.isLoading
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 6) Links "Criar conta" e "Esqueci a senha"
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                TextButton(
-                    onClick = { navController.navigate("signup") },
-                    enabled = !state.isLoading
-                ) {
-                    Text("Criar conta")
-                }
-                TextButton(
-                    onClick = { navController.navigate("recover_password") },
-                    enabled = !state.isLoading
-                ) {
-                    Text("Esqueci a senha")
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.5.dp
+                    )
+                } else {
+                    Text(
+                        text = if (isCreateAccountMode) "Criar conta" else "Entrar",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 7) Botão "Continuar Offline"
             TextButton(
                 onClick = {
-                    navController.navigate("home") {
-                        popUpTo("login") { inclusive = true }
-                    }
+                    isCreateAccountMode = !isCreateAccountMode
+                    confirmPassword = ""
+                    onClearError()
                 },
-                enabled = !state.isLoading
+                enabled = !state.isLoading,
+                modifier = Modifier.testTag("modal_toggle_auth_mode")
             ) {
-                Text("Continuar Offline", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = if (isCreateAccountMode) {
+                        "Já tem uma conta? Entrar"
+                    } else {
+                        "Não tem conta? Criar uma agora"
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { navController.navigate("terms_of_service") },
-                    enabled = !state.isLoading
-                ) {
-                    Text("Termos de Uso", style = MaterialTheme.typography.bodySmall)
-                }
-                Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-                TextButton(
-                    onClick = { navController.navigate("privacy_policy") },
-                    enabled = !state.isLoading
-                ) {
-                    Text("Política de Privacidade", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
+
+@Preview(
+    name = "Login Screen Android Phone",
+    showSystemUi = true,
+    device = Devices.PIXEL_7
+)
+@Composable
+fun LoginScreenPhonePreview() {
+    StudyFlowTheme(darkTheme = false) {
+        LoginScreenContent(
+            state = AuthState(),
+            lastAuthProvider = PrivacyManager.AUTH_PROVIDER_GOOGLE,
+            snackbarHostState = remember { SnackbarHostState() },
+            onGoogleClick = {},
+            onAppleClick = {},
+            onEmailLinkClick = {},
+            onOfflineClick = {},
+            onPrivacyPolicyClick = {},
+            onTermsOfServiceClick = {}
+        )
     }
 }
 
