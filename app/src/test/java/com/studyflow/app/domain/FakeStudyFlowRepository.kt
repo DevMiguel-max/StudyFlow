@@ -91,6 +91,7 @@ open class FakeStudyFlowRepository : StudyFlowRepository {
         flashcardsList.add(flashcard)
         return flashcardsList.size.toLong()
     }
+    override suspend fun deleteFlashcard(card: Flashcard) { flashcardsList.remove(card) }
     override suspend fun updateFlashcard(flashcard: Flashcard) {
         updatedFlashcards.add(flashcard)
         val idx = flashcardsList.indexOfFirst { it.id == flashcard.id }

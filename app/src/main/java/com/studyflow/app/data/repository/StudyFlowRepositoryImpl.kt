@@ -45,6 +45,7 @@ class StudyFlowRepositoryImpl(
     override fun getDueFlashcardsCount(now: Long): Flow<Int> = dao.getDueFlashcardsCount(now)
     override fun getFlashcardCountsByBox(): Flow<List<BoxCount>> = dao.getFlashcardCountsByBox()
     override suspend fun insertFlashcard(flashcard: Flashcard): Long = dao.insertFlashcard(flashcard)
+    override suspend fun deleteFlashcard(card: Flashcard) = dao.deleteFlashcard(card)
     override suspend fun updateFlashcard(flashcard: Flashcard) = dao.updateFlashcard(flashcard)
 
     override fun getStudyNotesBySubject(subjectId: Int): Flow<List<StudyNote>> = dao.getStudyNotesBySubject(subjectId)

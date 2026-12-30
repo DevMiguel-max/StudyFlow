@@ -1,99 +1,73 @@
 package com.studyflow.app.presentation.screens
 
-import androidx.compose.animation.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.studyflow.app.presentation.components.AppCard
+import com.studyflow.app.data.local.*
+import com.studyflow.app.domain.repository.StudyFlowRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlashcardScreen(navController: NavController, subjectId: Int) {
-    var isFlipped by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Active Recall", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
-                    }
-                }
-            )
+    SubjectEditor(navController, "Meus cartões", subjectId) { subject,repo ->
+        val cards by remember(subject) { repo.getFlashcardsBySubject(subject) }.collectAsState(emptyList())
+        var editing by rememberSaveable { mutableIntStateOf(0) }
+        var question by rememberSaveable { mutableStateOf("") }
+        var answer by rememberSaveable { mutableStateOf("") }
+        var removing by remember { mutableStateOf<Flashcard?>(null) }
+        val scope = rememberCoroutineScope()
+        var busy by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        fun change(action: suspend () -> Unit) {
+            if (busy) return
+            busy = true
+            failed = false
+            scope.launch {
+                try {
+                    action()
+                    question = ""
+                    answer = ""
+                    editing = 0
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { failed = true }
+                finally { busy = false }
+            }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("Cartão 1 de 10", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            AppCard(
-                containerColor = if (isFlipped) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(300.dp)
-                    .clickable { isFlipped = !isFlipped }
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    AnimatedContent(targetState = isFlipped, label = "flip") { flipped ->
-                        if (flipped) {
-                            Text(
-                                text = "A mitocôndria é a organela responsável pela respiração celular e produção de energia (ATP).",
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center
-                            )
-                        } else {
-                            Text(
-                                text = "Qual é a função da mitocôndria?",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
+        OutlinedTextField(question,{ question = it },label = { Text("Pergunta") },enabled = !busy)
+        OutlinedTextField(answer,{ answer = it },label = { Text("Resposta") },enabled = !busy)
+        if (failed) Text("Não foi possível salvar a alteração.")
+        Button(enabled = !busy && question.isNotBlank() && answer.isNotBlank(),onClick = {
+            change {
+                if (editing == 0) repo.insertFlashcard(Flashcard(subjectId = subject,question = question,
+                    answer = answer,nextReviewDate = System.currentTimeMillis(),source = "manual"))
+                else repo.updateFlashcard(cards.first { it.id == editing }.copy(question = question,answer = answer))
             }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            AnimatedVisibility(visible = isFlipped) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    Button(onClick = { isFlipped = false }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))) {
-                        Text("Difícil")
-                    }
-                    Button(onClick = { isFlipped = false }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))) {
-                        Text("Médio")
-                    }
-                    Button(onClick = { isFlipped = false }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))) {
-                        Text("Fácil")
-                    }
-                }
+        }) { Text(if (editing == 0) "Criar cartão" else "Salvar alterações") }
+        OutlinedButton(onClick = { navController.navigate("flashcard_review?subjectId=$subject") }) { Text("Revisar vencidos") }
+        cards.forEach { card ->
+            Text("${card.question} · Caixa ${card.box}")
+            Row {
+                TextButton(enabled = !busy,onClick = {
+                    editing = card.id
+                    question = card.question
+                    answer = card.answer
+                }) { Text("Editar") }
+                TextButton(enabled = !busy,onClick = { removing = card }) { Text("Excluir") }
             }
-            
-            if (!isFlipped) {
-                Text("Toque no cartão para virar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        }
+        removing?.let { card ->
+            AlertDialog(onDismissRequest = { removing = null },title = { Text("Excluir este cartão?") },
+                text = { Text(card.question) },confirmButton = {
+                    TextButton(onClick = { removing = null; change { repo.deleteFlashcard(card) } }) { Text("Excluir") }
+                },dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } })
         }
     }
 }

@@ -13,42 +13,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.studyflow.app.presentation.components.AppButton
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CornellScreen(navController: NavController, subjectId: Int) {
-    var notes by remember { mutableStateOf("") }
-    var keywords by remember { mutableStateOf("") }
-    var summary by remember { mutableStateOf("") }
+fun CornellScreen(navController: NavController, subjectId: Int) =
+    MethodNotes(navController,subjectId,"cornell","Notas de Cornell")
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Notas de Cornell") }, navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Default.ArrowBack, "") } }) }
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = keywords, onValueChange = { keywords = it }, label = { Text("Palavras-chave / Dúvidas") }, modifier = Modifier.weight(0.3f).height(300.dp))
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Anotações Principais") }, modifier = Modifier.weight(0.7f).height(300.dp))
-            }
-            OutlinedTextField(value = summary, onValueChange = { summary = it }, label = { Text("Resumo") }, modifier = Modifier.fillMaxWidth().height(150.dp))
-            AppButton(text = "Salvar", onClick = { navController.popBackStack() })
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BlurtingScreen(navController: NavController, subjectId: Int) {
-    var blurting by remember { mutableStateOf("") }
-
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Blurting") }, navigationIcon = { IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.Default.ArrowBack, "") } }) }
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Escreva absolutamente tudo que você lembra sobre o tópico sem consultar nenhum material.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(value = blurting, onValueChange = { blurting = it }, modifier = Modifier.fillMaxWidth().weight(1f), placeholder = { Text("Comece a escrever...") })
-            AppButton(text = "Finalizar e Comparar", onClick = { navController.popBackStack() })
-        }
-    }
-}
+fun BlurtingScreen(navController: NavController, subjectId: Int) =
+    MethodNotes(navController,subjectId,"blurting","Blurting")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

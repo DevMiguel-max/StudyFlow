@@ -43,6 +43,9 @@ fun FlashcardReviewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                actions = { TextButton(onClick = {
+                    navController.navigate("flashcard?subjectId=${subjectId ?: -1}")
+                }) { Text("Cartões") } },
                 title = { Text("Revisão Leitner", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(

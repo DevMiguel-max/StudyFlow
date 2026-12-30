@@ -152,6 +152,9 @@ interface StudyFlowDao {
     @Update
     suspend fun updateFlashcard(flashcard: Flashcard)
 
+    @androidx.room.Delete
+    suspend fun deleteFlashcard(card: Flashcard)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStudyNote(note: StudyNote): Long
 

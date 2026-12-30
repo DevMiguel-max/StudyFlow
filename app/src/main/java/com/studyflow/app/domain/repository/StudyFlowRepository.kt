@@ -41,6 +41,7 @@ interface StudyFlowRepository {
     fun getDueFlashcardsCount(now: Long): Flow<Int>
     fun getFlashcardCountsByBox(): Flow<List<BoxCount>>
     suspend fun insertFlashcard(flashcard: Flashcard): Long
+    suspend fun deleteFlashcard(card: Flashcard)
     suspend fun updateFlashcard(flashcard: Flashcard)
 
     fun getStudyNotesBySubject(subjectId: Int): Flow<List<StudyNote>>
