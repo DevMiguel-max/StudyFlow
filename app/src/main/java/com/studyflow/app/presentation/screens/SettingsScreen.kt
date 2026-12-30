@@ -716,8 +716,12 @@ private fun launchGoogleReauth(
             } else {
                 onError("Tipo de credencial incompatível.")
             }
-        } catch (e: Exception) {
-            onError(e.localizedMessage ?: "Falha ao reautenticar com o Google.")
+        } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+            onError("Nenhuma conta Google disponível para confirmar a identidade.")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            onError("Não foi possível confirmar a identidade com o Google.")
         }
     }
 }
