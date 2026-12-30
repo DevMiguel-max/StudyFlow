@@ -10,11 +10,9 @@ import kotlinx.coroutines.flow.map
 
 val Context.aiMetadataDataStore by preferencesDataStore(name = "ai_metadata")
 
-class AIMetadataManager(private val context: Context) {
-    companion object {
-        val LAST_CLEANUP_TIME = longPreferencesKey("last_cleanup_time")
-        val CACHE_ENABLED = booleanPreferencesKey("cache_enabled")
-    }
+class AIMetadataManager(private val context: Context, scope: String) {
+        val LAST_CLEANUP_TIME = longPreferencesKey("${scope}_last_cleanup_time")
+        val CACHE_ENABLED = booleanPreferencesKey("${scope}_cache_enabled")
 
     val lastCleanupTime: Flow<Long> = context.aiMetadataDataStore.data.map { it[LAST_CLEANUP_TIME] ?: 0L }
     val cacheEnabled: Flow<Boolean> = context.aiMetadataDataStore.data.map { it[CACHE_ENABLED] ?: true }

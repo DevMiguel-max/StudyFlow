@@ -27,7 +27,7 @@ enum class AgeGroup(val key: String, val label: String) {
     }
 }
 
-class PrivacyManager(private val context: Context) {
+class PrivacyManager(private val context: Context, val scope: String) {
 
     companion object {
         const val CURRENT_TERMS_VERSION = "1.0_2026-11"
@@ -40,25 +40,63 @@ class PrivacyManager(private val context: Context) {
         const val AUTH_PROVIDER_APPLE = "APPLE"
         const val AUTH_PROVIDER_EMAIL = "EMAIL"
 
-        private val KEY_AI_CONSENT_DECISION_MADE = booleanPreferencesKey("ai_consent_decision_made")
-        private val KEY_AI_CONSENT_GRANTED = booleanPreferencesKey("ai_consent_granted")
-        private val KEY_ANALYTICS_OPT_IN = booleanPreferencesKey("analytics_opt_in")
-        private val KEY_AGE_GROUP = stringPreferencesKey("age_group")
-        private val KEY_TERMS_ACCEPTED_VERSION = stringPreferencesKey("terms_accepted_version")
-        private val KEY_TERMS_ACCEPTED_TIMESTAMP = longPreferencesKey("terms_accepted_timestamp")
-        private val KEY_LAST_AUTH_PROVIDER = stringPreferencesKey("last_auth_provider")
+    }
+    private val KEY_AI_CONSENT_DECISION_MADE = booleanPreferencesKey("${scope}_ai_consent_decision_made")
+    private val KEY_AI_CONSENT_GRANTED = booleanPreferencesKey("${scope}_ai_consent_granted")
+    private val KEY_ANALYTICS_OPT_IN = booleanPreferencesKey("${scope}_analytics_opt_in")
+    private val KEY_AGE_GROUP = stringPreferencesKey("${scope}_age_group")
+    private val KEY_TERMS_ACCEPTED_VERSION = stringPreferencesKey("${scope}_terms_accepted_version")
+    private val KEY_TERMS_ACCEPTED_TIMESTAMP = longPreferencesKey("${scope}_terms_accepted_timestamp")
+    private val KEY_LAST_AUTH_PROVIDER = stringPreferencesKey("${scope}_last_auth_provider")
+
+    private val active = kotlinx.coroutines.flow.MutableStateFlow(true)
+    private val decisionTime = longPreferencesKey("${scope}_ai_at")
+    private val decisionVersion = stringPreferencesKey("${scope}_ai_version")
+    private val auto = booleanPreferencesKey("${scope}_profile_sync")
+    private val wifi = booleanPreferencesKey("${scope}_wifi")
+    val autoSync = context.privacyDataStore.data.map { it[auto] ?: false }
+    val wifiOnly = context.privacyDataStore.data.map { it[wifi] ?: true }
+    suspend fun syncPreferences(enabled: Boolean, wifiOnly: Boolean) {
+        context.privacyDataStore.edit { it[auto] = enabled; it[wifi] = wifiOnly }
     }
 
-    val aiConsentDecisionMade: Flow<Boolean> = context.privacyDataStore.data.map {
-        it[KEY_AI_CONSENT_DECISION_MADE] ?: false
+    val canUseAI = kotlinx.coroutines.flow.combine(active, context.privacyDataStore.data) { live, prefs ->
+        live && prefs[KEY_AI_CONSENT_GRANTED] == true && prefs[decisionVersion] == CURRENT_TERMS_VERSION &&
+            prefs[KEY_TERMS_ACCEPTED_VERSION] == CURRENT_TERMS_VERSION && (prefs[decisionTime] ?: 0L) > 0 &&
+            (prefs[KEY_TERMS_ACCEPTED_TIMESTAMP] ?: 0L) > 0 && prefs[KEY_AGE_GROUP] in setOf(AGE_GROUP_ADULT_18_PLUS, AGE_GROUP_TEEN_12_17)
+    }
+    val aiConsentGranted = canUseAI
+    val aiConsentDecisionMade = context.privacyDataStore.data.map {
+        it[KEY_AI_CONSENT_DECISION_MADE] == true && it[decisionVersion] == CURRENT_TERMS_VERSION
     }
 
-    val aiConsentGranted: Flow<Boolean> = context.privacyDataStore.data.map {
-        it[KEY_AI_CONSENT_GRANTED] ?: false
+    fun deactivate() {
+        active.value = false
+        applyAnalytics(false)
+    }
+
+    fun applyAnalytics(enabled: Boolean) {
+        runCatching { FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(active.value && enabled) }
+    }
+
+    suspend fun acceptCurrentTerms(group: AgeGroup) {
+        require(group != AgeGroup.UNDER_12)
+        context.privacyDataStore.edit { prefs ->
+            if (prefs[KEY_AGE_GROUP] != group.key || prefs[KEY_TERMS_ACCEPTED_VERSION] != CURRENT_TERMS_VERSION) {
+                prefs.remove(KEY_AI_CONSENT_GRANTED)
+                prefs.remove(KEY_AI_CONSENT_DECISION_MADE)
+                prefs.remove(decisionVersion)
+                prefs.remove(decisionTime)
+                prefs[KEY_ANALYTICS_OPT_IN] = false
+            }
+            prefs[KEY_AGE_GROUP] = group.key
+            prefs[KEY_TERMS_ACCEPTED_VERSION] = CURRENT_TERMS_VERSION
+            prefs[KEY_TERMS_ACCEPTED_TIMESTAMP] = System.currentTimeMillis()
+        }
     }
 
     val analyticsOptIn: Flow<Boolean> = context.privacyDataStore.data.map {
-        it[KEY_ANALYTICS_OPT_IN] ?: false
+        it[KEY_ANALYTICS_OPT_IN] == true && it[KEY_AGE_GROUP] == AGE_GROUP_ADULT_18_PLUS && it[KEY_TERMS_ACCEPTED_VERSION] == CURRENT_TERMS_VERSION
     }
 
     val ageGroup: Flow<String?> = context.privacyDataStore.data.map {
@@ -82,7 +120,7 @@ class PrivacyManager(private val context: Context) {
     val isConsentAndAgeCompleted: Flow<Boolean> = context.privacyDataStore.data.map { prefs ->
         val group = prefs[KEY_AGE_GROUP]
         val timestamp = prefs[KEY_TERMS_ACCEPTED_TIMESTAMP] ?: 0L
-        !group.isNullOrBlank() && group != AGE_GROUP_UNDER_12 && timestamp > 0L
+        group in setOf(AGE_GROUP_ADULT_18_PLUS, AGE_GROUP_TEEN_12_17) && timestamp > 0L && prefs[KEY_TERMS_ACCEPTED_VERSION] == CURRENT_TERMS_VERSION
     }
 
     suspend fun setLastAuthProvider(provider: String) {
@@ -95,6 +133,8 @@ class PrivacyManager(private val context: Context) {
         context.privacyDataStore.edit { prefs ->
             prefs[KEY_AI_CONSENT_DECISION_MADE] = true
             prefs[KEY_AI_CONSENT_GRANTED] = granted
+            prefs[decisionVersion] = CURRENT_TERMS_VERSION
+            prefs[decisionTime] = System.currentTimeMillis()
         }
     }
 
@@ -145,6 +185,10 @@ class PrivacyManager(private val context: Context) {
             prefs.remove(KEY_TERMS_ACCEPTED_VERSION)
             prefs.remove(KEY_TERMS_ACCEPTED_TIMESTAMP)
             prefs.remove(KEY_AGE_GROUP)
+            prefs.remove(KEY_AI_CONSENT_GRANTED)
+            prefs.remove(KEY_AI_CONSENT_DECISION_MADE)
+            prefs.remove(decisionVersion)
+            prefs.remove(decisionTime)
             prefs[KEY_ANALYTICS_OPT_IN] = false
         }
         try {
@@ -155,7 +199,9 @@ class PrivacyManager(private val context: Context) {
     }
 
     suspend fun clearAll() {
-        context.privacyDataStore.edit { it.clear() }
+        context.privacyDataStore.edit { prefs ->
+            prefs.asMap().keys.filter { it.name.startsWith("${scope}_") }.forEach { prefs.remove(it) }
+        }
         try {
             FirebaseAnalytics.getInstance(context).setAnalyticsCollectionEnabled(false)
         } catch (e: Exception) {

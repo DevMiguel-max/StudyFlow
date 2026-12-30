@@ -6,11 +6,10 @@ import kotlinx.coroutines.flow.first
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-object AICacheManager : AICache, KoinComponent {
-    private const val CACHE_EXPIRATION_MS = 30L * 24 * 60 * 60 * 1000 // 30 dias (LGPD / Retenção)
+class AICacheManager(private val dao: AICacheDao, private val metadataManager: AIMetadataManager,
+    private val privacy: com.studyflow.app.domain.manager.PrivacyManager) : AICache {
+    private val CACHE_EXPIRATION_MS = 30L * 24 * 60 * 60 * 1000 // 30 dias (LGPD / Retenção)
     
-    private val dao: AICacheDao by inject()
-    private val metadataManager: AIMetadataManager by inject()
 
     suspend fun purgeExpiredCache() {
         val cutoff = System.currentTimeMillis() - CACHE_EXPIRATION_MS
@@ -20,7 +19,7 @@ object AICacheManager : AICache, KoinComponent {
 
     override suspend fun get(key: String): String? {
         val isEnabled = metadataManager.cacheEnabled.first()
-        if (!isEnabled) return null
+        if (!isEnabled || !privacy.canUseAI.first()) return null
 
         val entry = dao.getCache(key) ?: return null
         if (System.currentTimeMillis() - entry.timestamp > CACHE_EXPIRATION_MS) {
@@ -32,7 +31,7 @@ object AICacheManager : AICache, KoinComponent {
     
     override suspend fun put(key: String, data: String) {
         val isEnabled = metadataManager.cacheEnabled.first()
-        if (!isEnabled) return
+        if (!isEnabled || !privacy.canUseAI.first()) return
 
         val type = when {
             key.startsWith("material_") -> "material"

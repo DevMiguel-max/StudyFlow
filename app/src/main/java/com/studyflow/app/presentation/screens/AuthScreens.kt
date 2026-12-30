@@ -84,7 +84,9 @@ internal fun launchGoogleSignIn(
     }
 
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        check(id != 0)
+        context.getString(id).also { check(it.isNotBlank()) }
     } catch (e: Exception) {
         viewModel.setError("Configuração Google Sign-In ausente: default_web_client_id não encontrado.")
         return
@@ -1080,8 +1082,7 @@ fun SignUpScreen(
             Button(
                 onClick = {
                     scope.launch {
-                        privacyManager.recordTermsConsent()
-                        selectedAgeGroup?.let { privacyManager.setAgeGroup(it) }
+                        selectedAgeGroup?.let { privacyManager.acceptCurrentTerms(it) }
                     }
                     viewModel.signUpWithEmail(email.trim(), password)
                 },
@@ -1116,8 +1117,7 @@ fun SignUpScreen(
                 text = "Cadastrar com o Google",
                 onClick = {
                     scope.launch {
-                        privacyManager.recordTermsConsent()
-                        selectedAgeGroup?.let { privacyManager.setAgeGroup(it) }
+                        selectedAgeGroup?.let { privacyManager.acceptCurrentTerms(it) }
                     }
                     launchGoogleSignIn(context, viewModel, scope)
                 },

@@ -26,8 +26,8 @@ data class EditalProgramAnalysisResult(
 )
 
 class DocumentAnalyzerService(
-    private val geminiClient: GeminiClient = GeminiClient(),
-    private val aiCache: AICache = AICacheManager
+    private val geminiClient: GeminiClient,
+    private val aiCache: AICache
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     

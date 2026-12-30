@@ -10,7 +10,7 @@ object AIHelper {
         maxRetries: Int = 3,
         estimatedTokens: Int = 500,
         cacheKey: String? = null,
-        cache: AICache = AICacheManager,
+        cache: AICache,
         crossinline block: suspend () -> T
     ): T {
         if (cacheKey != null) {
@@ -19,7 +19,7 @@ object AIHelper {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("AIHelper", "Falha ao obter entrada do cache para a chave $cacheKey", e)
+                Log.w("AIHelper", "Falha ao obter entrada do cache")
                 null
             }
             if (cached != null) {
@@ -43,7 +43,7 @@ object AIHelper {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        Log.w("AIHelper", "Falha ao gravar no cache para a chave $cacheKey", e)
+                        Log.w("AIHelper", "Falha ao gravar no cache")
                     }
                 }
                 
@@ -52,12 +52,12 @@ object AIHelper {
                 throw e
             } catch (e: Exception) {
                 currentAttempt++
-                if (currentAttempt >= maxRetries) {
+                if (currentAttempt >= maxRetries || !e.toAIError().retryable) {
                     val latency = System.currentTimeMillis() - startTime
                     AITelemetry.logRequest(latency, false, true, 0)
                     throw e
                 }
-                delay(1000L * currentAttempt) // exponential backoff
+                delay((500L shl (currentAttempt - 1).coerceAtMost(5)) + kotlin.random.Random.nextLong(250L))
             }
         }
         throw IllegalStateException("Should not reach here")

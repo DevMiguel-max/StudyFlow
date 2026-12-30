@@ -1,12 +1,8 @@
 package com.studyflow.app
 
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import com.studyflow.app.domain.worker.WorkManagerHelper
+import androidx.compose.runtime.*
+import org.koin.compose.KoinIsolatedContext
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,42 +17,31 @@ import com.studyflow.app.presentation.theme.StudyFlowTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        if (isGranted) {
-            WorkManagerHelper.scheduleDailyStudyReminder(this)
-        }
-    }
-
-    private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                WorkManagerHelper.scheduleDailyStudyReminder(this)
-            } else {
-                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        } else {
-            WorkManagerHelper.scheduleDailyStudyReminder(this)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
 
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        AppCheckInitializer.init(this, intent)
         enableEdgeToEdge()
-        askNotificationPermission()
         setContent {
             StudyFlowTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppNavigation()
+                    val graph by (application as StudyFlowApplication).session.collectAsState()
+                    graph?.let { current ->
+                        key(current.koin.get<com.studyflow.app.domain.manager.PrivacyManager>().scope) {
+                            val owner = remember(current) {
+                                object : androidx.lifecycle.ViewModelStoreOwner {
+                                    override val viewModelStore = androidx.lifecycle.ViewModelStore()
+                                }
+                            }
+                            DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+                            CompositionLocalProvider(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner provides owner) {
+                                KoinIsolatedContext(current) { AppNavigation() }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -22,13 +22,15 @@ class AuthRepositoryImpl(
     private val firestore: FirebaseFirestore? = null,
     private val database: StudyFlowDatabase? = null,
     private val privacyManager: PrivacyManager? = null,
-    private val context: Context? = null
+    private val context: Context,
+    private val initialUid: String?
 ) : AuthRepository {
 
+    private val verified = java.util.concurrent.atomic.AtomicReference<String?>(null)
     override val currentUser: Flow<AuthUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
             val user = firebaseAuth.currentUser
-            if (user != null) {
+            if (user != null && user.uid == initialUid) {
                 trySend(AuthUser(user.uid, user.email, user.displayName, user.photoUrl?.toString()))
             } else {
                 trySend(null)
@@ -61,14 +63,20 @@ class AuthRepositoryImpl(
         val user = auth.currentUser ?: throw IllegalStateException("Nenhum usuário conectado.")
         val email = user.email ?: throw IllegalStateException("E-mail não encontrado para o usuário.")
         val credential = EmailAuthProvider.getCredential(email.trim(), password)
+        check(initialUid == user.uid)
+        verified.set(null)
         user.reauthenticate(credential).await()
+        verified.set(user.uid)
         Unit
     }
 
     override suspend fun reauthenticateWithGoogle(idToken: String): Result<Unit> = runCatching {
         val user = auth.currentUser ?: throw IllegalStateException("Nenhum usuário conectado.")
         val credential = GoogleAuthProvider.getCredential(idToken, null)
+        check(initialUid == user.uid)
+        verified.set(null)
         user.reauthenticate(credential).await()
+        verified.set(user.uid)
         Unit
     }
 
@@ -77,6 +85,7 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun signOut() {
+        verified.set(null)
         auth.signOut()
     }
 
@@ -84,69 +93,41 @@ class AuthRepositoryImpl(
         runCatching {
             val user = auth.currentUser ?: throw IllegalStateException("Nenhum usuário autenticado.")
             val uid = user.uid
-
-            // (a) Apagar no Firestore users/{uid} e TODAS as subcoleções que o SyncRepositoryImpl cria em lotes
-            firestore?.let { fs ->
-                val userDocRef = fs.collection("users").document(uid)
-                val subcollections = listOf(
-                    "subjects", "tasks", "study_goals", "study_sessions",
-                    "flashcards", "study_notes", "mind_map_nodes", "essay_submissions",
-                    "simulations", "achievements", "challenges", "generated_materials",
-                    "generated_questions", "study_plans", "exam_goals"
-                )
-                for (subName in subcollections) {
-                    try {
-                        val subRef = userDocRef.collection(subName)
-                        val snapshot = subRef.limit(500).get().await()
-                        if (!snapshot.isEmpty) {
-                            val batch = fs.batch()
-                            for (doc in snapshot.documents) {
-                                batch.delete(doc.reference)
-                            }
-                            batch.commit().await()
-                        }
-                    } catch (e: Exception) {
-                        Log.w("AuthRepositoryImpl", "Aviso ao apagar subcoleção $subName", e)
-                    }
-                }
-                userDocRef.delete().await()
-            }
-
-            // (b) Limpar o Room (clearAllTables), SharedPreferences/DataStore, cache e telemetria de IA
-            database?.clearAllTables()
-
-            try {
-                com.studyflow.app.domain.ai.AICacheManager.clear()
-            } catch (e: Exception) {
-                Log.w("AuthRepositoryImpl", "Aviso ao limpar cache de IA", e)
-            }
-
-            privacyManager?.clearAll()
-
-            context?.let { ctx ->
-                try {
-                    val rootDir = ctx.filesDir.parentFile
-                    rootDir?.listFiles()?.forEach { file ->
-                        if (file.isDirectory && file.name == "shared_prefs") {
-                            file.listFiles()?.forEach { prefFile ->
-                                ctx.getSharedPreferences(prefFile.nameWithoutExtension, Context.MODE_PRIVATE)
-                                    .edit()
-                                    .clear()
-                                    .commit()
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.w("AuthRepositoryImpl", "Aviso ao limpar SharedPreferences", e)
+            check(initialUid == uid && verified.getAndSet(null) == uid)
+            val fs = checkNotNull(firestore)
+            checkNotNull(privacyManager)
+            checkNotNull(database)
+            val doc = fs.collection("users").document(uid)
+            for (name in listOf("subjects", "tasks", "study_goals", "study_sessions", "flashcards",
+                "study_notes", "mind_map_nodes", "essay_submissions", "simulations", "achievements",
+                "challenges", "generated_materials", "generated_questions", "study_plans", "exam_goals")) {
+                drainPages(fetch = {
+                    check(auth.currentUser?.uid == uid)
+                    doc.collection(name).limit(400).get(com.google.firebase.firestore.Source.SERVER).await().documents
+                }) { rows ->
+                    check(auth.currentUser?.uid == uid)
+                    val batch = fs.batch()
+                    rows.forEach { batch.delete(it.reference) }
+                    batch.commit().await()
                 }
             }
-
-            // (c) Chamar auth.currentUser.delete()
+            check(auth.currentUser?.uid == uid)
+            doc.delete().await()
+            check(auth.currentUser?.uid == uid)
+            database.clearAllTables()
+            privacyManager.clearAll()
+            com.studyflow.app.domain.ai.AITelemetry.clearStats()
             user.delete().await()
-
-            // (d) signOut
-            auth.signOut()
             Unit
-        }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
+}
+
+internal suspend fun <T> drainPages(fetch: suspend () -> List<T>, remove: suspend (List<T>) -> Unit) {
+    while (true) {
+        val rows = fetch()
+        if (rows.isEmpty()) return
+        kotlinx.coroutines.yield()
+        remove(rows)
     }
 }

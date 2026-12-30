@@ -28,12 +28,22 @@ import com.studyflow.app.data.repository.AuthRepositoryImpl
 import com.studyflow.app.data.repository.SyncRepositoryImpl
 import org.koin.dsl.module
 
-val appModule = module {
-    single { com.studyflow.app.domain.ai.GeminiClient() }
+fun appModule(auth: FirebaseAuth?, uid: String?) = module {
+    val scope = com.studyflow.app.domain.manager.accountScope(uid)
+    single { com.studyflow.app.domain.ai.AICacheManager(get(), get(), get()) }
+    single {
+        val network = androidContext().getSystemService(android.net.ConnectivityManager::class.java)
+        com.studyflow.app.domain.ai.GenerationGate(auth != null,
+            get<com.studyflow.app.domain.manager.PrivacyManager>().canUseAI,
+            { auth?.currentUser?.uid == uid },
+            online = { network.getNetworkCapabilities(network.activeNetwork)
+                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true })
+    }
+    single { com.studyflow.app.domain.ai.GeminiClient(get()) }
     single { com.studyflow.app.domain.ai.MentorService(get()) }
-    single { com.studyflow.app.domain.ai.DocumentAnalyzerService(get()) }
-    single { com.studyflow.app.domain.ai.MaterialGeneratorService(get()) }
-    single { com.studyflow.app.domain.ai.AIEssayCorrectorService(get()) }
+    single { com.studyflow.app.domain.ai.DocumentAnalyzerService(get(), get<com.studyflow.app.domain.ai.AICacheManager>()) }
+    single { com.studyflow.app.domain.ai.MaterialGeneratorService(get(), get<com.studyflow.app.domain.ai.AICacheManager>()) }
+    single { com.studyflow.app.domain.ai.AIEssayCorrectorService(get(), get<com.studyflow.app.domain.ai.AICacheManager>()) }
     single { com.studyflow.app.domain.ai.AITutorService(get()) }
     single { com.studyflow.app.domain.ai.StudyTipService(get()) }
     single<com.studyflow.app.domain.repository.MaterialGeneratorRepository> { com.studyflow.app.data.repository.MaterialGeneratorRepositoryImpl(get()) }
@@ -44,7 +54,7 @@ val appModule = module {
         Room.databaseBuilder(
             androidContext(),
             StudyFlowDatabase::class.java,
-            "studyflow.db"
+            "studyflow_$scope.db"
         )
         .addMigrations(*ALL_MIGRATIONS)
         .build()
@@ -52,9 +62,9 @@ val appModule = module {
     
     single { get<StudyFlowDatabase>().studyFlowDao() }
     single { get<StudyFlowDatabase>().aiCacheDao() }
-    single { com.studyflow.app.domain.ai.AIMetadataManager(androidContext()) }
+    single { com.studyflow.app.domain.ai.AIMetadataManager(androidContext(), scope) }
     
-    single { FirebaseAuth.getInstance() }
+    if (auth != null) single { auth }
     single {
         val dbId = androidContext().getString(com.studyflow.app.R.string.firestore_database_id)
         if (dbId.isBlank() || dbId == "(default)") {
@@ -64,10 +74,10 @@ val appModule = module {
         }
     }
     
-    single { com.studyflow.app.domain.manager.PrivacyManager(androidContext()) }
+    single { com.studyflow.app.domain.manager.PrivacyManager(androidContext(), scope) }
     single { com.studyflow.app.domain.util.UserDataExporter(get()) }
-    single<AuthRepository> { AuthRepositoryImpl(get(), get(), get(), get(), androidContext()) }
-    single<SyncRepository> { SyncRepositoryImpl(get(), get(), get<com.studyflow.app.data.local.StudyFlowDatabase>().studyFlowDao()) }
+    single<AuthRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineAuth else AuthRepositoryImpl(get(), get(), get(), get(), androidContext(), uid) }
+    single<SyncRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineSync else SyncRepositoryImpl(get(), get(), get<com.studyflow.app.data.local.StudyFlowDatabase>().studyFlowDao()) }
     single<com.studyflow.app.domain.repository.MentorRepository> { com.studyflow.app.data.repository.MentorRepositoryImpl(get()) }
     single<StudyFlowRepository> { StudyFlowRepositoryImpl(get()) }
     single { com.studyflow.app.domain.manager.GamificationManager(get()) }

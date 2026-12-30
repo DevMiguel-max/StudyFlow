@@ -1,7 +1,7 @@
 package com.studyflow.app.domain.ai
 
 class AITutorService(
-    private val geminiClient: GeminiClient = GeminiClient()
+    private val geminiClient: GeminiClient
 ) {
     
     suspend fun sendMessage(

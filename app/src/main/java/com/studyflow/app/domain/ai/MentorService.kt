@@ -29,7 +29,7 @@ data class MissionDto(
 )
 
 class MentorService(
-    private val geminiClient: GeminiClient = GeminiClient()
+    private val geminiClient: GeminiClient
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 

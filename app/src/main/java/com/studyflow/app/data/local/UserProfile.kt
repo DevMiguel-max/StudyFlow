@@ -19,5 +19,5 @@ data class UserProfile(
     val avatarColor: String = "0xFFE0E7FF",
     val gamificationEnabled: Boolean = true,
     val soundsEnabled: Boolean = true,
-    val notificationsEnabled: Boolean = true
+    val notificationsEnabled: Boolean = false
 )

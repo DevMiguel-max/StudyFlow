@@ -42,29 +42,8 @@ class AuthViewModel(
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state
 
-    private suspend fun syncLocalProfileOnAuthSuccess(user: AuthUser?) {
-        if (user != null && studyFlowRepository != null) {
-            try {
-                val current = studyFlowRepository.getUserProfile().firstOrNull() ?: com.studyflow.app.data.local.UserProfile()
-                val updatedName = user.displayName?.takeIf { it.isNotBlank() } ?: current.name
-                val updatedEmail = user.email ?: current.email
-                studyFlowRepository.updateUserProfile(
-                    current.copy(
-                        name = updatedName,
-                        email = updatedEmail,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                )
-            } catch (e: Exception) {
-                Log.w("AuthViewModel", "Não foi possível atualizar perfil local no login", e)
-            }
-        }
-    }
-
     private fun mapAuthException(e: Throwable?): String {
-        if (e != null) {
-            Log.e("AuthViewModel", "Erro de autenticação", e)
-        }
+        if (e is com.studyflow.app.data.repository.MissingConfiguration) return e.message.orEmpty()
         val message = e?.message.orEmpty()
         return when (e) {
             is FirebaseAuthRecentLoginRequiredException ->
@@ -103,8 +82,6 @@ class AuthViewModel(
             _state.value = AuthState(isLoading = true)
             val result = repository.signInWithEmail(email, pass)
             if (result.isSuccess) {
-                syncLocalProfileOnAuthSuccess(result.getOrNull())
-                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_EMAIL)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))
@@ -117,8 +94,6 @@ class AuthViewModel(
             _state.value = AuthState(isLoading = true)
             val result = repository.signUpWithEmail(email, pass)
             if (result.isSuccess) {
-                syncLocalProfileOnAuthSuccess(result.getOrNull())
-                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_EMAIL)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))
@@ -145,6 +120,10 @@ class AuthViewModel(
     }
     
     fun deleteAccount() {
+        _state.value = AuthState(isRecentLoginRequired = true)
+    }
+
+    private fun performDeletion() {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, error = null, isRecentLoginRequired = false)
             val result = repository.deleteAccount()
@@ -160,7 +139,7 @@ class AuthViewModel(
                     )
                 } else {
                     _state.value = AuthState(
-                        error = "Falha ao excluir conta: ${exception?.localizedMessage ?: "Erro desconhecido"}"
+                        error = "Exclusão incompleta. Confira a conexão e reautentique para tentar novamente."
                     )
                 }
             }
@@ -172,7 +151,7 @@ class AuthViewModel(
             _state.value = _state.value.copy(isLoading = true, error = null)
             val reauthResult = repository.reauthenticateWithEmail(password)
             if (reauthResult.isSuccess) {
-                deleteAccount()
+                performDeletion()
             } else {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -187,7 +166,7 @@ class AuthViewModel(
             _state.value = _state.value.copy(isLoading = true, error = null)
             val reauthResult = repository.reauthenticateWithGoogle(idToken)
             if (reauthResult.isSuccess) {
-                deleteAccount()
+                performDeletion()
             } else {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -206,8 +185,6 @@ class AuthViewModel(
             _state.value = AuthState(isLoading = true)
             val result = repository.signInWithGoogle(idToken)
             if (result.isSuccess) {
-                syncLocalProfileOnAuthSuccess(result.getOrNull())
-                privacyManager?.setLastAuthProvider(PrivacyManager.AUTH_PROVIDER_GOOGLE)
                 _state.value = AuthState(isSuccess = true)
             } else {
                 _state.value = AuthState(error = mapAuthException(result.exceptionOrNull()))

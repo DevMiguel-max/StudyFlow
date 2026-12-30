@@ -9,8 +9,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 class MaterialGeneratorService(
-    private val geminiClient: GeminiClient = GeminiClient(),
-    private val aiCache: AICache = AICacheManager
+    private val geminiClient: GeminiClient,
+    private val aiCache: AICache
 ) {
     
     suspend fun generateMaterial(sourceText: String, type: String, options: Map<String, String> = emptyMap()): String {

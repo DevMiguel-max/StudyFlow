@@ -73,8 +73,12 @@ fun SettingsScreen(
     var gamificationEnabled by remember(profile) { mutableStateOf(profile?.gamificationEnabled ?: true) }
     var soundsEnabled by remember(profile) { mutableStateOf(profile?.soundsEnabled ?: true) }
     var notificationsEnabled by remember(profile) { mutableStateOf(profile?.notificationsEnabled ?: true) }
-    var autoSyncEnabled by remember { mutableStateOf(true) }
-    var wifiOnlyEnabled by remember { mutableStateOf(true) }
+    val autoSyncEnabled by privacyManager.autoSync.collectAsState(initial = false)
+    val wifiOnlyEnabled by privacyManager.wifiOnly.collectAsState(initial = true)
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        notificationsEnabled = it
+        viewModel.updateSettings(gamificationEnabled, soundsEnabled, it)
+    }
 
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     var showRevokeTermsDialog by remember { mutableStateOf(false) }
@@ -168,8 +172,11 @@ fun SettingsScreen(
                 Switch(
                     checked = notificationsEnabled,
                     onCheckedChange = { 
-                        notificationsEnabled = it
-                        viewModel.updateSettings(gamificationEnabled, soundsEnabled, notificationsEnabled)
+                        if (it && android.os.Build.VERSION.SDK_INT >= 33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else {
+                            notificationsEnabled = it
+                            viewModel.updateSettings(gamificationEnabled, soundsEnabled, notificationsEnabled)
+                        }
                     }
                 )
             }
@@ -193,7 +200,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Exportar meus dados", fontWeight = FontWeight.Bold)
                             Text(
-                                "Gera arquivo JSON completo com seus dados (LGPD Art. 18, V)",
+                                "Cópia JSON de registros locais. Sem anexos externos ou restauração.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -357,12 +364,12 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Sincronização Automática", fontWeight = FontWeight.Bold)
-                        Text("Sincronizar em segundo plano", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Sincronização automática do perfil", fontWeight = FontWeight.Bold)
+                        Text("Somente perfil. Tarefas e estudos permanecem neste aparelho.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = autoSyncEnabled,
-                        onCheckedChange = { autoSyncEnabled = it }
+                        onCheckedChange = { scope.launch { privacyManager.syncPreferences(it, wifiOnlyEnabled) } }
                     )
                 }
                 
@@ -379,7 +386,7 @@ fun SettingsScreen(
                     }
                     Switch(
                         checked = wifiOnlyEnabled,
-                        onCheckedChange = { wifiOnlyEnabled = it }
+                        onCheckedChange = { scope.launch { privacyManager.syncPreferences(autoSyncEnabled, it) } }
                     )
                 }
                 
@@ -414,12 +421,12 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { syncViewModel.syncNow() }, enabled = syncStatus != SyncStatus.SYNCING) {
-                                Text("Sincronizar Agora")
+                                Text("Sincronizar perfil")
                             }
                             OutlinedButton(onClick = { syncViewModel.restoreBackup() }, enabled = syncStatus != SyncStatus.SYNCING) {
                                 Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Restaurar")
+                                Text("Ler perfil")
                             }
                         }
                     }
@@ -486,14 +493,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Ao confirmar, todo o seu histórico e dados serão excluídos permanentemente:\n" +
-                                "• Todas as matérias, tarefas, metas e sessões de estudo;\n" +
-                                "• Flashcards, anotações, mapas mentais e simulados;\n" +
-                                "• Redações, materiais gerados e diagnósticos de IA;\n" +
-                                "• Documentos armazenados na nuvem (Firestore);\n" +
-                                "• Todas as tabelas do banco de dados local no aparelho;\n" +
-                                "• Sua conta de acesso no servidor de autenticação.\n\n" +
-                                "Deseja realmente prosseguir com a exclusão definitiva?",
+                        text = "Após reautenticar, serão removidos os dados gerenciados desta conta neste aparelho, perfil e coleções conhecidas no Firestore e a conta de acesso. A operação é irreversível e pode parar após uma remoção parcial. Arquivos externos, legados e outros aparelhos ficam fora. Deseja continuar?",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -695,7 +695,9 @@ private fun launchGoogleReauth(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        check(id != 0)
+        context.getString(id).also { check(it.isNotBlank()) }
     } catch (e: Exception) {
         onError("Configuração do Google Sign-In ausente.")
         return
@@ -722,6 +724,7 @@ private fun launchGoogleReauth(
 
 @Composable
 fun AISettingsCard() {
+    val cache = koinInject<com.studyflow.app.domain.ai.AICacheManager>()
     val telemetryStats by com.studyflow.app.domain.ai.AITelemetry.stats.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -743,7 +746,7 @@ fun AISettingsCard() {
             Spacer(modifier = Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { scope.launch { com.studyflow.app.domain.ai.AICacheManager.clear() } },
+                    onClick = { scope.launch { cache.clear() } },
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Limpar Cache")

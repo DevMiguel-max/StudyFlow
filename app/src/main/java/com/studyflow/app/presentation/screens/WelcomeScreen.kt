@@ -280,12 +280,7 @@ fun WelcomeScreen(
                 onClick = {
                     if (canProceed) {
                         scope.launch {
-                            privacyManager.recordTermsConsent()
-                            selectedAgeGroup?.let { privacyManager.setAgeGroup(it) }
-                            navController.navigate("login") {
-                                popUpTo("welcome") { inclusive = true }
-                                popUpTo("welcome_consent") { inclusive = true }
-                            }
+                            selectedAgeGroup?.let { privacyManager.acceptCurrentTerms(it) }
                         }
                     }
                 },

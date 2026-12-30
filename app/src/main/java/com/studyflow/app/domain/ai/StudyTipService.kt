@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 import java.util.Calendar
 
 class StudyTipService(
-    private val geminiClient: GeminiClient = GeminiClient()
+    private val geminiClient: GeminiClient
 ) {
     companion object {
         private const val TAG = "StudyTipService"

@@ -19,6 +19,9 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
+    val model = providers.gradleProperty("studyflow.model").orElse("gemini-3.8-flash").get()
+    require(model.matches(Regex("gemini-[a-z0-9.-]+")))
+    buildConfigField("String", "STUDYFLOW_MODEL", "\"$model\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
