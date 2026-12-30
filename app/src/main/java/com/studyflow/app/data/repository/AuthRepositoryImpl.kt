@@ -1,6 +1,8 @@
 package com.studyflow.app.data.repository
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
+import com.studyflow.app.domain.ai.aiMetadataDataStore
 import android.util.Log
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
@@ -115,6 +117,13 @@ class AuthRepositoryImpl(
             doc.delete().await()
             check(auth.currentUser?.uid == uid)
             database.clearAllTables()
+            val scope = privacyManager.scope
+            context.aiMetadataDataStore.edit { prefs ->
+                prefs.asMap().keys.filter { it.name.startsWith("${scope}_") }.forEach { prefs.remove(it) }
+            }
+            val exports = java.io.File(context.cacheDir, "exports_$scope")
+            if (exports.exists()) check(exports.deleteRecursively())
+            check(context.getSharedPreferences("focus_$scope", Context.MODE_PRIVATE).edit().clear().commit())
             privacyManager.clearAll()
             com.studyflow.app.domain.ai.AITelemetry.clearStats()
             user.delete().await()

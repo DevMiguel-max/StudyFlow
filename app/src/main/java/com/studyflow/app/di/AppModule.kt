@@ -75,7 +75,7 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     }
     
     single { com.studyflow.app.domain.manager.PrivacyManager(androidContext(), scope) }
-    single { com.studyflow.app.domain.util.UserDataExporter(get()) }
+    single { com.studyflow.app.domain.util.UserDataExporter(get(),get()) }
     single<AuthRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineAuth else AuthRepositoryImpl(get(), get(), get(), get(), androidContext(), uid) }
     single<SyncRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineSync else SyncRepositoryImpl(get(), get(), get<com.studyflow.app.data.local.StudyFlowDatabase>().studyFlowDao()) }
     single<com.studyflow.app.domain.repository.MentorRepository> { com.studyflow.app.data.repository.MentorRepositoryImpl(get()) }
