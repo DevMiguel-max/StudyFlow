@@ -120,69 +120,67 @@ object DocumentTextExtractor {
         val isTxt = fileName.endsWith(".txt", ignoreCase = true) || mimeType == "text/plain"
         val isMd = fileName.endsWith(".md", ignoreCase = true) || mimeType == "text/markdown" || mimeType == "text/x-markdown"
 
-        val (rawText, totalPages, pagesRead) = when {
-            isPdf -> extractPdfWithPages(context, uri)
-            isDocx -> Triple(extractDocx(context, uri), null, null)
-            isTxt || isMd -> Triple(extractTxt(context, uri), null, null)
-            else -> throw IllegalArgumentException("Formato não suportado. Use PDF, DOCX, TXT ou MD.")
-        }
-
-        processExtractedText(rawText, totalPages, pagesRead, fileName)
-    }
-
-    private fun extractPdfWithPages(context: Context, uri: Uri): Triple<String, Int, Int> {
-        val inputStream: InputStream = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Não foi possível abrir o fluxo de leitura do PDF.")
-
-        return inputStream.use { stream ->
-            PDDocument.load(stream).use { document ->
-                val totalPages = document.numberOfPages
-                if (totalPages == 0) {
-                    throw IllegalArgumentException("O PDF não contém páginas.")
-                }
-
-                val pagesToRead = totalPages.coerceAtMost(MAX_PAGES_TO_READ)
-                val stripper = PDFTextStripper()
-                stripper.startPage = 1
-                stripper.endPage = pagesToRead
-
-                val extracted = stripper.getText(document) ?: ""
-                Triple(extracted, totalPages, pagesToRead)
+        val file = java.io.File.createTempFile("studyflow-import-", ".tmp", context.cacheDir)
+        try {
+            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                file.outputStream().use { copyLimited(input, MAX_FILE_SIZE_BYTES, it) }
             }
-        }
-    }
-
-    private fun extractDocx(context: Context, uri: Uri): String {
-        val inputStream: InputStream = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Não foi possível abrir o fluxo do arquivo DOCX.")
-
-        return inputStream.use { stream ->
-            val stringBuilder = StringBuilder()
-            val zipInputStream = ZipInputStream(stream)
-            var entry = zipInputStream.nextEntry
-            while (entry != null) {
-                if (entry.name == "word/document.xml") {
-                    val buffer = ByteArray(2048)
-                    var length: Int
-                    while (zipInputStream.read(buffer).also { length = it } > 0) {
-                        stringBuilder.append(String(buffer, 0, length))
+            val (raw,pages,read) = when {
+                isPdf -> {
+                    val magic = ByteArray(5)
+                    require(file.inputStream().use { it.read(magic) } == 5 && String(magic) == "%PDF-") { "Assinatura PDF inválida." }
+                    PDDocument.load(file).use { doc ->
+                        require(doc.numberOfPages > 0)
+                        val count = doc.numberOfPages.coerceAtMost(MAX_PAGES_TO_READ)
+                        val text = StringBuilder()
+                        val stripper = PDFTextStripper()
+                        var page = 0
+                        while (page < count && text.length <= MAX_TOTAL_CHARS) {
+                            page++
+                            stripper.startPage = page
+                            stripper.endPage = page
+                            text.append(stripper.getText(doc).take(MAX_TOTAL_CHARS+1-text.length))
+                        }
+                        require(text.isNotBlank()) { "PDF sem texto selecionável. OCR indisponível." }
+                        Triple(text.toString(),doc.numberOfPages,page)
                     }
                 }
-                zipInputStream.closeEntry()
-                entry = zipInputStream.nextEntry
+                isDocx -> Triple(file.inputStream().use { extractDocx(it) },null,null)
+                isTxt || isMd -> Triple(file.bufferedReader(Charsets.UTF_8).use { readBoundedText(it,MAX_TOTAL_CHARS) },null,null)
+                else -> error("Formato não suportado.")
             }
-            val xmlText = stringBuilder.toString()
-            xmlText.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
-        }
+            processExtractedText(raw,pages,read,fileName)
+        } finally { file.delete() }
     }
 
-    private fun extractTxt(context: Context, uri: Uri): String {
-        val inputStream: InputStream = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Não foi possível abrir o fluxo do arquivo de texto.")
-
-        return inputStream.use { stream ->
-            stream.bufferedReader().readText()
+    internal fun extractDocx(input: InputStream): String {
+        val output = java.io.ByteArrayOutputStream()
+        ZipInputStream(input).use { zip ->
+            var remaining = MAX_FILE_SIZE_BYTES
+            var entries = 0
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                require(++entries <= 2048) { "DOCX contém entradas demais." }
+                val found = entry.name == "word/document.xml"
+                remaining -= copyLimited(zip, if (found) minOf(remaining,8L*1024*1024) else remaining, output.takeIf { found })
+                if (found) break
+            }
         }
+        require(output.size() > 0) { "DOCX sem corpo." }
+        val parser = android.util.Xml.newPullParser()
+        parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        parser.setInput(output.toByteArray().inputStream(),"UTF-8")
+        val text = StringBuilder()
+        while (text.length <= MAX_TOTAL_CHARS) {
+            when (parser.nextToken()) {
+                org.xmlpull.v1.XmlPullParser.DOCDECL -> error("DTD não permitida.")
+                org.xmlpull.v1.XmlPullParser.END_DOCUMENT -> break
+                org.xmlpull.v1.XmlPullParser.TEXT, org.xmlpull.v1.XmlPullParser.ENTITY_REF ->
+                    text.append(requireNotNull(parser.text).take(MAX_TOTAL_CHARS+1-text.length))
+                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name == "p") text.append('\n')
+            }
+        }
+        return text.toString()
     }
 
     fun isBinaryContent(text: String): Boolean {
