@@ -18,6 +18,7 @@ import androidx.navigation.NavController
 import com.studyflow.app.domain.repository.StudyFlowRepository
 import org.koin.compose.koinInject
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
