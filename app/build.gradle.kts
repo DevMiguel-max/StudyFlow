@@ -57,9 +57,6 @@ android {
     getByName("test") {
       assets.srcDirs(files("$projectDir/schemas"))
     }
-    getByName("androidTest") {
-      assets.srcDirs(files("$projectDir/schemas"))
-    }
   }
   testOptions {
     unitTests {
