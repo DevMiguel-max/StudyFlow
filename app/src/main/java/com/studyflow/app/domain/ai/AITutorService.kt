@@ -1,10 +1,14 @@
 package com.studyflow.app.domain.ai
 
+fun interface TutorResponder {
+    suspend fun sendMessage(modelName: String, temperature: Float, maxTokens: Int,
+                            history: List<Pair<String,Boolean>>, message: String): String
+}
+
 class AITutorService(
     private val geminiClient: GeminiClient
-) {
-    
-    suspend fun sendMessage(
+) : TutorResponder {
+    override suspend fun sendMessage(
         modelName: String,
         temperature: Float,
         maxTokens: Int,

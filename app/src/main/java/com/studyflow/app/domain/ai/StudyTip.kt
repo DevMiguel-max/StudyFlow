@@ -9,5 +9,6 @@ data class StudyTip(
     val summary: String,
     val howToApply: String,
     val scientificBenefit: String,
-    val icon: String = "💡"
+    val icon: String = "💡",
+    @kotlinx.serialization.Transient val local: Boolean = false
 )

@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.studyflow.app.data.local.AIConversation
 import com.studyflow.app.data.local.AIMessage
 import com.studyflow.app.data.local.MessageStatus
-import com.studyflow.app.domain.ai.AITutorService
+import com.studyflow.app.domain.ai.TutorResponder
 import com.studyflow.app.domain.repository.StudyFlowRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
@@ -29,7 +29,7 @@ data class AITutorState(
 
 class AITutorViewModel(
     private val repository: StudyFlowRepository,
-    private val aiService: AITutorService
+    private val aiService: TutorResponder
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AITutorState())
@@ -63,6 +63,7 @@ class AITutorViewModel(
     }
 
     fun selectConversation(id: Long?) {
+        if (id != null && id == state.value.currentConversationId) return
         creation?.cancel()
         generation?.cancel()
         _state.update { it.copy(currentConversationId = id,messages = emptyList(),error = null,isGenerating = false) }

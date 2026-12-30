@@ -100,6 +100,8 @@ class StudyTipService(
             val cleaned = cleanJson(rawResponse)
             val parsedTip = json.decodeFromString<StudyTip>(cleaned)
             
+            if (listOf(parsedTip.title,parsedTip.technique,parsedTip.summary,parsedTip.howToApply)
+                .any { it.isBlank() }) throw AIError.InvalidResponse()
             cachedTip = parsedTip
             lastCachedDayOfYear = currentDayOfYear
             parsedTip
@@ -107,9 +109,7 @@ class StudyTipService(
             if (e is kotlinx.coroutines.CancellationException) throw e
             val fallbackIndex = (currentDayOfYear + if (forceRefresh) (1..5).random() else 0) % fallbackTips.size
             val fallback = fallbackTips[fallbackIndex.coerceIn(0, fallbackTips.lastIndex)]
-            cachedTip = fallback
-            lastCachedDayOfYear = currentDayOfYear
-            fallback
+            fallback.copy(local = true)
         }
     }
 

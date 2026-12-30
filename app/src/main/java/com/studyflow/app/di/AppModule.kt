@@ -98,6 +98,6 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     viewModel { ProfileViewModel(get(), get()) }
     viewModel { AuthViewModel(get(), get(), get()) }
     viewModel { SyncViewModel(get()) }
-    viewModel { com.studyflow.app.presentation.viewmodel.AITutorViewModel(get(), get()) }
+    viewModel { com.studyflow.app.presentation.viewmodel.AITutorViewModel(get(), get<com.studyflow.app.domain.ai.AITutorService>()) }
     viewModel { com.studyflow.app.presentation.viewmodel.FlashcardReviewViewModel(get(), get()) }
 }

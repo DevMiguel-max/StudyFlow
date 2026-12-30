@@ -76,7 +76,11 @@ fun DailyTipCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "DICA DO DIA • GEMINI",
+                                text = when (tip?.local) {
+                                    true -> "DICA DO DIA • LOCAL"
+                                    false -> "DICA DO DIA • GEMINI"
+                                    null -> "DICA DO DIA"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White

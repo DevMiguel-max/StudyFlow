@@ -27,8 +27,13 @@ class StudyFlowApplication : Application(), androidx.work.Configuration.Provider
         com.studyflow.app.domain.util.DocumentTextExtractor.init(this)
         val firebase = runCatching { FirebaseApp.initializeApp(this) }.getOrNull()
         val auth = firebase?.let {
-            AppCheckInitializer.init(this)
-            FirebaseAuth.getInstance(it)
+            try {
+                AppCheckInitializer.init()
+                FirebaseAuth.getInstance(it)
+            } catch (_: Exception) {
+                android.util.Log.w("StudyFlow","Serviços de nuvem indisponíveis nesta instalação.")
+                null
+            }
         }
         fun switch() {
             val uid = auth?.currentUser?.uid
