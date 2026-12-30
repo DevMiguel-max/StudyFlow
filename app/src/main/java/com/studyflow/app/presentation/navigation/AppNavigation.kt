@@ -26,18 +26,24 @@ import org.koin.compose.koinInject
 fun AppNavigation(
     privacyManager: PrivacyManager = koinInject()
 ) {
-    val navController = rememberNavController()
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-    val isConsentCompleted by privacyManager.isConsentAndAgeCompleted.collectAsState(initial = null)
-
+    val isConsentCompleted by privacyManager.isConsentAndAgeCompleted.collectAsState(
+        initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate
+    )
     if (isConsentCompleted == null) {
         Box(modifier = Modifier.fillMaxSize())
         return
     }
+    // A consent transition owns a fresh back stack, including on withdrawal.
+    androidx.compose.runtime.key(privacyManager.scope,isConsentCompleted) {
+        StudyGraph(if (isConsentCompleted == true) "login" else "welcome")
+    }
+}
 
-    val startDestination = if (isConsentCompleted == true) "login" else "welcome"
-    
+@Composable
+private fun StudyGraph(startDestination: String) {
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
     val showBottomBar = currentRoute?.startsWith("home") == true || 
                         currentRoute?.startsWith("subjects") == true ||
                         currentRoute?.startsWith("more") == true ||
