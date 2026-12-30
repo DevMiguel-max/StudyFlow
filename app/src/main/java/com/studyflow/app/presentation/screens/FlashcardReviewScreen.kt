@@ -36,6 +36,10 @@ fun FlashcardReviewScreen(
         viewModel.startSession(subjectId)
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (state.saveError) LaunchedEffect(state.saveError) {
+        android.widget.Toast.makeText(context,"Falha ao salvar. Tente responder novamente.",android.widget.Toast.LENGTH_LONG).show()
+    }
     Scaffold(
         topBar = {
             TopAppBar(

@@ -201,8 +201,8 @@ fun HomeScreen(
             Column(modifier = Modifier.padding(16.dp)) {
                 SectionTitle(
                     title = "Explorar",
-                    actionText = "",
-                    onActionClick = {}
+                    actionText = "Ver mais",
+                    onActionClick = { navController.navigate("more") }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

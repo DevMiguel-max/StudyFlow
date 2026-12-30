@@ -82,7 +82,7 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     single<StudyFlowRepository> { StudyFlowRepositoryImpl(get(), get()) }
     single { com.studyflow.app.domain.manager.GamificationManager(get()) }
     
-    viewModel { com.studyflow.app.presentation.viewmodel.MentorViewModel(get(), get(), get()) }
+    viewModel { com.studyflow.app.presentation.viewmodel.MentorViewModel(get(), get(), get(), get()) }
     viewModel { HomeViewModel(get(), get()) }
     viewModel { SubjectViewModel(get()) }
     viewModel { TaskViewModel(get(), get()) }

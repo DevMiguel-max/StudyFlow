@@ -12,7 +12,8 @@ import kotlinx.coroutines.launch
 class MentorViewModel(
     private val mentorRepository: MentorRepository,
     private val studyFlowRepository: StudyFlowRepository,
-    private val mentorService: MentorService
+    private val mentorService: MentorService,
+    private val gamification: com.studyflow.app.domain.manager.GamificationManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MentorUiState())
@@ -60,7 +61,7 @@ class MentorViewModel(
             val tasks = studyFlowRepository.getTasks().firstOrNull() ?: emptyList()
             val sessions = studyFlowRepository.getAllStudySessions().firstOrNull() ?: emptyList()
             val simulations = studyFlowRepository.getAllSimulations().firstOrNull() ?: emptyList()
-            val goals = emptyList<StudyGoal>() // Just for now
+            val goals = studyFlowRepository.getAllStudyGoals().first()
             
             try {
                 val result = mentorService.analyzeProgress(
@@ -97,6 +98,7 @@ class MentorViewModel(
                 )
                 
                 _uiState.update { it.copy(lastAssessment = result.overallProgressAssessment) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.message ?: "Erro ao gerar análise.") }
             } finally {
@@ -113,7 +115,11 @@ class MentorViewModel(
     
     fun completeMission(mission: SmartMission) {
         viewModelScope.launch {
-            mentorRepository.updateSmartMission(mission.copy(isCompleted = true))
+            studyFlowRepository.transaction {
+                val active = mentorRepository.getActiveSmartMissions().first().find { it.id == mission.id } ?: return@transaction
+                mentorRepository.updateSmartMission(active.copy(isCompleted=true,currentAmount=active.targetAmount))
+                if (studyFlowRepository.claimReward("mission:${active.id}")) gamification.addXp(active.xpReward)
+            }
         }
     }
 }

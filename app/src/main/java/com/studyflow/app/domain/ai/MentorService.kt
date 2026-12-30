@@ -53,6 +53,9 @@ class MentorService(
             - Disciplinas com Dificuldade: ${profile.difficultSubjects}
             
             Dados atuais:
+            - Metas por tipo: ${goals.groupingBy { it.type }.eachCount()}
+            - Simulados recentes: ${simulations.sortedByDescending { it.date }.take(5).map { "${it.correctAnswers}/${it.totalQuestions}" }}
+            - Minutos: ${sessions.filter { it.status == "completed" }.sumOf { it.durationMinutes }}
             - Disciplinas estudadas: ${subjects.map { it.name }}
             - Tarefas ativas: ${tasks.size}
             - Sessões de estudo recentes: ${sessions.size}
@@ -63,14 +66,14 @@ class MentorService(
                 {
                   "text": "Ex: Você está há 5 dias sem revisar Biologia.",
                   "reason": "Ex: Revisão espaçada é essencial.",
-                  "type": "Review" // Warning, Motivation, Schedule, Review
+                  "type": "Review"
                 }
               ],
               "missions": [
                 {
                   "title": "Ex: Revise Informática hoje",
                   "description": "Ex: Resolva 20 questões",
-                  "type": "Review", // Review, Flashcard, Question, Pomodoro
+                  "type": "Review",
                   "targetAmount": 20,
                   "xpReward": 50
                 }
@@ -95,7 +98,10 @@ class MentorService(
                 cleanJson = cleanJson.substring(startIndex, endIndex + 1)
             }
             
-            json.decodeFromString<MentorAnalysisResult>(cleanJson)
+            json.decodeFromString<MentorAnalysisResult>(cleanJson).also { result ->
+                if (result.overallProgressAssessment.isBlank() || result.recommendations.any { it.text.isBlank() || it.reason.isBlank() } ||
+                    result.missions.any { it.title.isBlank() || it.targetAmount <= 0 || it.xpReward !in 0..100 }) throw AIError.InvalidResponse()
+            }
         } catch (e: Exception) {
             throw e.toAIError()
         }

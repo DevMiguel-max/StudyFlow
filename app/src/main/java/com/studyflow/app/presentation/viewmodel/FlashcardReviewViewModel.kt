@@ -22,6 +22,7 @@ data class FlashcardReviewState(
     val incorrectCount: Int = 0,
     val isSessionCompleted: Boolean = false,
     val subjectId: Int? = null,
+    val saveError: Boolean = false,
     val earnedXp: Int = 0
 ) {
     val totalCards: Int get() = cardsQueue.size
@@ -70,28 +71,32 @@ class FlashcardReviewViewModel(
         }
     }
 
+    private var saving = false
+
     fun answerCard(correct: Boolean, customNow: Long? = null) {
+        if (saving) return
         val currentState = _state.value
         val card = currentState.currentCard ?: return
         val now = customNow ?: System.currentTimeMillis()
 
+        saving = true
         viewModelScope.launch {
+            try {
             val updatedCard = LeitnerScheduler.next(card, correct, now)
-            repository.updateFlashcard(updatedCard)
 
             val newCorrect = if (correct) currentState.correctCount + 1 else currentState.correctCount
             val newIncorrect = if (!correct) currentState.incorrectCount + 1 else currentState.incorrectCount
             val nextIndex = currentState.currentIndex + 1
             val completed = nextIndex >= currentState.totalCards
 
-            val earnedXp = if (completed) {
-                val totalReviewed = currentState.totalCards
-                gamificationManager.completeRevisionSession(totalReviewed)
-                totalReviewed * 5
-            } else 0
+            val earnedXp = repository.transaction {
+                repository.updateFlashcard(updatedCard)
+                if (completed) gamificationManager.completeRevisionSession(currentState.totalCards) else 0
+            }
 
             _state.update {
                 it.copy(
+                    saveError = false,
                     currentIndex = nextIndex,
                     isAnswerVisible = false,
                     correctCount = newCorrect,
@@ -100,6 +105,10 @@ class FlashcardReviewViewModel(
                     earnedXp = if (completed) earnedXp else it.earnedXp
                 )
             }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(saveError = true) }
+            } finally { saving = false }
         }
     }
 

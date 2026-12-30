@@ -145,16 +145,17 @@ class GamificationManager(private val repository: StudyFlowRepository) {
         }
     }
 
-    suspend fun completeRevisionSession(cardsReviewed: Int) {
-        val profile = repository.getUserProfile().firstOrNull() ?: return
-        if (!profile.gamificationEnabled) return
-        if (cardsReviewed <= 0) return
+    suspend fun completeRevisionSession(cardsReviewed: Int): Int {
+        val profile = repository.getUserProfile().firstOrNull() ?: return 0
+        if (!profile.gamificationEnabled) return 0
+        if (cardsReviewed <= 0) return 0
 
         updateStreak()
         val xpProportional = cardsReviewed * 5
         addXp(xpProportional)
         updateProgress("flashcards_100", cardsReviewed)
         updateChallengeProgress("REVISION", 1)
+        return xpProportional
     }
 
     private suspend fun updateChallengeProgress(type: String, amount: Int) {

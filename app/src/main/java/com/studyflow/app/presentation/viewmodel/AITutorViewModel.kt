@@ -1,6 +1,8 @@
 package com.studyflow.app.presentation.viewmodel
 
-import android.util.Log
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import com.studyflow.app.domain.ai.toAIError
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studyflow.app.data.local.AIConversation
@@ -33,7 +35,22 @@ class AITutorViewModel(
     private val _state = MutableStateFlow(AITutorState())
     val state: StateFlow<AITutorState> = _state
 
+    private var generation: Job? = null
+    private var creation: Job? = null
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun observeChat() {
+        viewModelScope.launch {
+            state.map { it.currentConversationId }.distinctUntilChanged().flatMapLatest { id ->
+                if (id == null) emptyFlow() else repository.getAIMessages(id).map { id to it }
+            }.collect { (id, messages) ->
+                _state.update { if (it.currentConversationId == id) it.copy(messages = messages) else it }
+            }
+        }
+    }
+
     init {
+        observeChat()
         loadConversations()
     }
 
@@ -45,19 +62,18 @@ class AITutorViewModel(
         }
     }
 
-    fun selectConversation(id: Long) {
-        _state.update { it.copy(currentConversationId = id, error = null) }
-        viewModelScope.launch {
-            repository.getAIMessages(id).collect { msgs ->
-                _state.update { it.copy(messages = msgs) }
-            }
-        }
+    fun selectConversation(id: Long?) {
+        creation?.cancel()
+        generation?.cancel()
+        _state.update { it.copy(currentConversationId = id,messages = emptyList(),error = null,isGenerating = false) }
     }
 
     fun createNewConversation(title: String = "Nova Conversa") {
-        viewModelScope.launch {
-            val conv = AIConversation(title = title)
-            val id = repository.insertAIConversation(conv)
+        if (creation?.isActive == true) return
+        creation = viewModelScope.launch {
+            val id = repository.insertAIConversation(AIConversation(title = title))
+            ensureActive()
+            creation = null
             selectConversation(id)
         }
     }
@@ -67,83 +83,39 @@ class AITutorViewModel(
     }
 
     fun sendMessage(text: String) {
-        val convId = state.value.currentConversationId ?: return
-        val currentMessages = state.value.messages
-        
-        viewModelScope.launch {
-            _state.update { it.copy(isGenerating = true, error = null) }
-            
-            // User message
-            val userMsg = AIMessage(conversationId = convId, text = text, isUser = true)
-            repository.insertAIMessage(userMsg)
-            
-            // Build history
-            val history = currentMessages.map { Pair(it.text, it.isUser) }
-            
-            try {
-                val responseText = aiService.sendMessage(
-                    modelName = state.value.selectedModel,
-                    temperature = state.value.temperature,
-                    maxTokens = state.value.maxTokens,
-                    history = history,
-                    message = text
-                )
-                
-                val aiMsg = AIMessage(conversationId = convId, text = responseText, isUser = false)
-                repository.insertAIMessage(aiMsg)
-                
-                // Update conversation timestamp
-                val conv = repository.getAIConversationById(convId)
-                if (conv != null) {
-                    val newTitle = if (conv.title == "Nova Conversa" && currentMessages.isEmpty()) {
-                         text.take(30) + (if (text.length > 30) "..." else "")
-                    } else conv.title
-                    repository.updateAIConversation(conv.copy(updatedAt = System.currentTimeMillis(), title = newTitle))
-                }
-                
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("AITutorViewModel", "Erro ao se comunicar com o tutor AI")
-                _state.update { it.copy(error = e.localizedMessage ?: "Erro ao se comunicar com o tutor AI.") }
-            } finally {
-                _state.update { it.copy(isGenerating = false) }
-            }
-        }
+        if (text.isNotBlank()) generate(text)
     }
 
-    fun regenerateLastMessage() {
-        val convId = state.value.currentConversationId ?: return
-        val currentMessages = state.value.messages
-        val lastUserMessage = currentMessages.lastOrNull { it.isUser } ?: return
-        
-        viewModelScope.launch {
-            _state.update { it.copy(isGenerating = true, error = null) }
-            
-            // History prior to the last user message
-            val index = currentMessages.lastIndexOf(lastUserMessage)
-            val history = if (index > 0) {
-                currentMessages.take(index).map { Pair(it.text, it.isUser) }
-            } else emptyList()
-            
+    fun regenerateLastMessage() = generate(null)
+
+    private fun generate(input: String?) {
+        val snapshot = state.value
+        val id = snapshot.currentConversationId ?: return
+        if (snapshot.isGenerating) return
+        _state.update { it.copy(isGenerating = true,error = null) }
+        generation = viewModelScope.launch {
             try {
-                val responseText = aiService.sendMessage(
-                    modelName = state.value.selectedModel,
-                    temperature = state.value.temperature,
-                    maxTokens = state.value.maxTokens,
-                    history = history,
-                    message = lastUserMessage.text
-                )
-                
-                val aiMsg = AIMessage(conversationId = convId, text = responseText, isUser = false)
-                repository.insertAIMessage(aiMsg)
-            } catch (e: CancellationException) {
-                throw e
+                val messages = repository.getAIMessages(id).first()
+                val index = if (input != null) messages.size else messages.indexOfLast { it.isUser }
+                if (index < 0) return@launch
+                val prompt = input ?: messages[index].text
+                if (input != null) repository.insertAIMessage(AIMessage(conversationId=id,text=input,isUser=true))
+                val response = aiService.sendMessage(snapshot.selectedModel,snapshot.temperature,snapshot.maxTokens,
+                    messages.take(index).map { it.text to it.isUser },prompt)
+                ensureActive()
+                if (state.value.currentConversationId != id) return@launch
+                val previous = if (input == null) messages.getOrNull(index+1)?.takeUnless { it.isUser } else null
+                repository.insertAIMessage(previous?.copy(text=response)
+                    ?: AIMessage(conversationId=id,text=response,isUser=false))
+                repository.getAIConversationById(id)?.let { conv ->
+                    val title = if (conv.title == "Nova Conversa" && index == 0) prompt.take(30) else conv.title
+                    repository.updateAIConversation(conv.copy(title=title,updatedAt=System.currentTimeMillis()))
+                }
+            } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                Log.e("AITutorViewModel", "Erro ao regenerar resposta")
-                _state.update { it.copy(error = e.localizedMessage ?: "Erro ao regenerar resposta.") }
+                _state.update { if (it.currentConversationId == id) it.copy(error=e.toAIError().message) else it }
             } finally {
-                _state.update { it.copy(isGenerating = false) }
+                if (coroutineContext[Job]?.isActive == true) _state.update { it.copy(isGenerating=false) }
             }
         }
     }
@@ -153,6 +125,7 @@ class AITutorViewModel(
     }
 
     fun deleteConversation(id: Long) {
+        if (state.value.currentConversationId == id) selectConversation(null)
         viewModelScope.launch {
             val conv = repository.getAIConversationById(id)
             if (conv != null) {
@@ -174,6 +147,8 @@ class AITutorViewModel(
     }
 
     fun clearHistory() {
+        generation?.cancel()
+        _state.update { it.copy(isGenerating=false) }
         val convId = state.value.currentConversationId ?: return
         viewModelScope.launch {
             repository.deleteAIMessages(convId)

@@ -51,11 +51,11 @@ fun StudyMethodDetailScreen(navController: NavController, methodId: String) {
             ) {
                 Box(modifier = Modifier.padding(16.dp)) {
                     AppButton(
-                        text = "Começar Sessão de Estudo",
+                        text = if (method.id in setOf("sq3r","time_blocking")) "Abrir guia" else "Começar sessão",
                         onClick = {
                             when (method.id) {
                                 "feynman" -> navController.navigate("feynman?subjectId=-1&taskId=-1")
-                                "spaced_repetition", "leitner" -> navController.navigate("flashcard?subjectId=-1")
+                                "spaced_repetition", "leitner", "active_recall" -> navController.navigate("flashcard_review?subjectId=-1")
                                 "cornell" -> navController.navigate("cornell?subjectId=-1")
                                 "blurting" -> navController.navigate("blurting?subjectId=-1")
                                 "sq3r" -> navController.navigate("sq3r?subjectId=-1")

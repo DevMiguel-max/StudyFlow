@@ -60,7 +60,7 @@ fun AITutorScreen(
                 title = { Text("StudyFlow AI") },
                 navigationIcon = {
                     if (state.currentConversationId != null) {
-                        IconButton(onClick = { viewModel.selectConversation(-1L); viewModel.selectConversation(0L); /* hack to deselect */ }) {
+                        IconButton(onClick = { viewModel.selectConversation(null) }) {
                             Icon(Icons.Default.ArrowBack, "Voltar")
                         }
                     } else {
@@ -80,7 +80,7 @@ fun AITutorScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.currentConversationId == null || state.currentConversationId == 0L || state.currentConversationId == -1L) {
+            if (state.currentConversationId == null) {
                 ConversationList(
                     conversations = state.conversations,
                     onSelect = { viewModel.selectConversation(it) },
