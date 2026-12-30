@@ -198,7 +198,7 @@ class StatisticsViewModel(private val repository: StudyFlowRepository) : ViewMod
         }.sortedByDescending { it.timeStudied }
         
         val maxTimeMethod = methodStatsList.maxByOrNull { it.timeStudied }?.methodId
-        val mostSessionsMethod = methodStatsList.maxByOrNull { it.sessionsCount }?.methodId 
+        val mostSessionsMethod = methodStatsList.maxByOrNull { it.sessionsCount }?.methodId
         
         val finalMethodStats = methodStatsList.map { 
             it.copy(
