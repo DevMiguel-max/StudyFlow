@@ -21,14 +21,14 @@ fun DeleteSubjectDialog(
     var selectedSubjectId by remember { mutableStateOf<Int?>(null) }
     var expanded by remember { mutableStateOf(false) }
     
-    val otherSubjects = availableSubjects.filter { it.id != subject.id }
+    val otherSubjects = availableSubjects.filter { it.id != subject.id && it.status == "active" }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Excluir ${subject.name}?") },
+        title = { Text("Arquivar ${subject.name}?") },
         text = {
             Column {
-                Text("O que deseja fazer com as tarefas associadas a esta matéria?")
+                Text("O histórico será mantido. Você pode mover apenas as tarefas pendentes.")
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 if (otherSubjects.isNotEmpty()) {
@@ -60,18 +60,18 @@ fun DeleteSubjectDialog(
                         }
                     }
                 } else {
-                    Text("Você não possui outras matérias. Todas as tarefas serão excluídas.", color = MaterialTheme.colorScheme.error)
+                    Text("As tarefas continuam vinculadas à matéria arquivada.", color = MaterialTheme.colorScheme.error)
                 }
             }
         },
         confirmButton = {
             if (otherSubjects.isNotEmpty() && selectedSubjectId != null) {
                 TextButton(onClick = { onConfirmMoveTasks(selectedSubjectId!!) }) {
-                    Text("Mover Tarefas e Excluir")
+                    Text("Mover pendentes e arquivar")
                 }
             } else {
                 TextButton(onClick = onConfirmDeleteAll, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text("Excluir Tudo")
+                    Text("Arquivar")
                 }
             }
         },

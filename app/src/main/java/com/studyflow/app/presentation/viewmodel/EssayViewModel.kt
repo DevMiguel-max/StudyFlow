@@ -1,5 +1,6 @@
 package com.studyflow.app.presentation.viewmodel
 
+import kotlinx.coroutines.sync.withLock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studyflow.app.data.local.EssaySubmission
@@ -29,7 +30,7 @@ data class EssayState(
 class EssayViewModel(
     private val repository: StudyFlowRepository, 
     private val gamificationManager: com.studyflow.app.domain.manager.GamificationManager,
-    private val aiService: AIEssayCorrectorService = AIEssayCorrectorService()
+    private val aiService: AIEssayCorrectorService
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EssayState())
@@ -51,12 +52,11 @@ class EssayViewModel(
                     EssayTheme(title = "Impactos da inteligência artificial no mercado de trabalho", category = "Tecnologia", difficulty = "Difícil", examType = "ENEM"),
                     EssayTheme(title = "A preservação da Amazônia e o desenvolvimento sustentável", category = "Meio ambiente", difficulty = "Médio", examType = "ENEM")
                 )
-                repository.insertEssayThemes(sampleThemes)
-                val newThemes = repository.getAllEssayThemes().first()
+                val newThemes = sampleThemes.map { it.copy(id = repository.insertEssayTheme(it).toInt()) }
                 if (newThemes.size >= 3) {
                     val texts = listOf(
-                        MotivationalText(themeId = newThemes[0].id, title = "Texto I", content = "A educação inclusiva é um direito de todos.", source = "Constituição Federal", displayOrder = 1),
-                        MotivationalText(themeId = newThemes[1].id, title = "Texto I", content = "A IA substituirá trabalhos, mas criará outros.", source = "Revista Tecnologia", displayOrder = 1)
+                        MotivationalText(themeId = newThemes[0].id, title = "Texto I", content = "A educação inclusiva é um direito de todos.", source = "Exemplo didático", displayOrder = 1),
+                        MotivationalText(themeId = newThemes[1].id, title = "Texto I", content = "A IA substituirá trabalhos, mas criará outros.", source = "Exemplo didático", displayOrder = 1)
                     )
                     repository.insertMotivationalTexts(texts)
                 }
@@ -82,62 +82,36 @@ class EssayViewModel(
         }
     }
 
-    fun saveSubmission(text: String, timeSpentSeconds: Int, status: String) {
+    private val saveLock = kotlinx.coroutines.sync.Mutex()
+
+    fun saveSubmission(text: String, timeSpentSeconds: Int, status: String, onSaved: () -> Unit = {}) {
         val themeId = state.value.currentTheme?.id ?: return
-        val currentSub = state.value.currentSubmission
-        
         viewModelScope.launch {
-            val wordCount = text.split("\\s+".toRegex()).count { it.isNotBlank() }
-            if (currentSub != null) {
-                val updated = currentSub.copy(text = text, timeSpentSeconds = timeSpentSeconds, status = status, wordCount = wordCount, charCount = text.length)
-                repository.updateEssaySubmission(updated)
-                _state.update { it.copy(currentSubmission = updated) }
-            } else {
-                val newSub = EssaySubmission(
-                    themeId = themeId,
-                    text = text,
-                    date = System.currentTimeMillis(),
-                    timeSpentSeconds = timeSpentSeconds,
-                    status = status,
-                    wordCount = wordCount,
-                    charCount = text.length
-                )
-                val id = repository.insertEssaySubmission(newSub)
-                gamificationManager.completeAction("ESSAY_COMPLETED")
-                _state.update { it.copy(currentSubmission = newSub.copy(id = id.toInt())) }
-            }
+            try {
+                saveLock.withLock {
+                    val old = _state.value.currentSubmission
+                    if (old?.status == "graded" || (status == "draft" && _state.value.isLoading)) return@launch
+                    val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+                    val item = if (old == null) {
+                        val fresh = EssaySubmission(themeId = themeId,text = text,date = System.currentTimeMillis(),
+                            timeSpentSeconds = timeSpentSeconds,status = status,wordCount = words,charCount = text.length)
+                        fresh.copy(id = repository.insertEssaySubmission(fresh).toInt())
+                    } else {
+                        old.copy(text = text,timeSpentSeconds = timeSpentSeconds,status = status,
+                            wordCount = words,charCount = text.length).also { repository.updateEssaySubmission(it) }
+                    }
+                    _state.update { it.copy(currentSubmission = item,error = null) }
+                }
+                onSaved()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { _state.update { it.copy(error = "Não foi possível salvar a redação.") } }
         }
     }
 
     fun submitForCorrection(text: String, timeSpentSeconds: Int) {
-        val themeId = state.value.currentTheme?.id ?: return
-        val currentSub = state.value.currentSubmission
-        
-        viewModelScope.launch {
-            val wordCount = text.split("\\s+".toRegex()).count { it.isNotBlank() }
-            val submissionId: Int
-            
-            if (currentSub != null) {
-                val updated = currentSub.copy(text = text, timeSpentSeconds = timeSpentSeconds, status = "sent", wordCount = wordCount, charCount = text.length)
-                repository.updateEssaySubmission(updated)
-                _state.update { it.copy(currentSubmission = updated) }
-                submissionId = updated.id
-            } else {
-                val newSub = EssaySubmission(
-                    themeId = themeId,
-                    text = text,
-                    date = System.currentTimeMillis(),
-                    timeSpentSeconds = timeSpentSeconds,
-                    status = "sent",
-                    wordCount = wordCount,
-                    charCount = text.length
-                )
-                submissionId = repository.insertEssaySubmission(newSub).toInt()
-                gamificationManager.completeAction("ESSAY_COMPLETED")
-                _state.update { it.copy(currentSubmission = newSub.copy(id = submissionId)) }
-            }
-            
-            requestCorrection(submissionId)
+        if (_state.value.isLoading) return
+        saveSubmission(text, timeSpentSeconds, "sent") {
+            _state.value.currentSubmission?.id?.let { requestCorrection(it) }
         }
     }
 
@@ -200,10 +174,15 @@ class EssayViewModel(
                     isDetailed = detailed
                 )
                 
-                repository.insertEssayCorrection(correction)
-                repository.updateEssaySubmission(submission.copy(status = "graded"))
+                repository.transaction {
+                    val previous = repository.getEssayCorrectionForSubmission(submissionId)
+                    repository.insertEssayCorrection(correction.copy(id = previous?.id ?: 0))
+                    repository.updateEssaySubmission(submission.copy(status = "graded"))
+                    if (previous == null) gamificationManager.completeAction("ESSAY_COMPLETED")
+                }
                 
                 loadSubmission(submissionId)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = e.message ?: "Ocorreu um erro ao corrigir a redação.") }
             } finally {

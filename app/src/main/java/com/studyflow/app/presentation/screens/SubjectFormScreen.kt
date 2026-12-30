@@ -198,11 +198,11 @@ fun SubjectFormScreen(
             Spacer(modifier = Modifier.height(24.dp))
             
             AppButton(
-                text = "Salvar e Gerar Plano",
+                text = if (subjectId == null) "Salvar e gerar plano" else "Salvar sem alterar tarefas",
                 onClick = {
-                    if (name.isNotBlank()) {
-                        val newSubject = Subject(
-                            id = subjectId ?: 0,
+                    if (name.isNotBlank() && (subjectId == null || existingSubject != null)) {
+                        val newSubject = (existingSubject ?: Subject()).copy(
+                            updatedAt = System.currentTimeMillis(),
                             name = name,
                             professor = professor,
                             icon = icon,
@@ -214,11 +214,10 @@ fun SubjectFormScreen(
                             examDate = examDate
                         )
                         if (subjectId == null) {
-                            viewModel.addSubjectWithPlan(newSubject)
+                            viewModel.addSubjectWithPlan(newSubject) { navController.popBackStack() }
                         } else {
-                            viewModel.updateSubjectWithPlan(newSubject)
+                            viewModel.updateSubject(newSubject) { navController.popBackStack() }
                         }
-                        navController.popBackStack()
                     }
                 }
             )

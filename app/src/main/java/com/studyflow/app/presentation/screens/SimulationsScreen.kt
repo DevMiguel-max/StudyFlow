@@ -85,7 +85,7 @@ fun SimulationsScreen(
                                 Text("${simulation.wrongAnswers}", fontWeight = FontWeight.Bold, color = Color(0xFF991B1B))
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Nota", style = MaterialTheme.typography.labelSmall)
+                                Text("Estimativa proporcional (0–1000)", style = MaterialTheme.typography.labelSmall)
                                 Text(String.format("%.1f", simulation.score), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                             }
                         }

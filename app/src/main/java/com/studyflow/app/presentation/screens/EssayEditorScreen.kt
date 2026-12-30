@@ -79,8 +79,8 @@ fun EssayEditorScreen(
                 title = { Text("Editor", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = { 
-                        if (!isReadOnly) viewModel.saveSubmission(text, timeSpentSeconds, "draft")
-                        navController.popBackStack() 
+                        if (isReadOnly || state.isLoading) navController.popBackStack()
+                        else viewModel.saveSubmission(text, timeSpentSeconds, "draft") { navController.popBackStack() }
                     }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
                     }
@@ -90,7 +90,6 @@ fun EssayEditorScreen(
                         IconButton(onClick = { 
                             if (aiConsentGranted) {
                                 viewModel.submitForCorrection(text, timeSpentSeconds)
-                                navController.popBackStack()
                             } else {
                                 showConsentDialog = true
                             }
@@ -177,7 +176,6 @@ fun EssayEditorScreen(
                     privacyManager.setAiConsent(true)
                     showConsentDialog = false
                     viewModel.submitForCorrection(text, timeSpentSeconds)
-                    navController.popBackStack()
                 }
             },
             onDismiss = {

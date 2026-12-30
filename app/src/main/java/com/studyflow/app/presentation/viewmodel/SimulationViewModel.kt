@@ -27,6 +27,7 @@ class SimulationViewModel(private val repository: StudyFlowRepository, private v
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SimulationState())
 
     fun addSimulation(name: String, examType: String, totalQuestions: Int, correctAnswers: Int) {
+        if (totalQuestions <= 0 || correctAnswers !in 0..totalQuestions) return
         val wrongAnswers = totalQuestions - correctAnswers
         val score = (correctAnswers.toFloat() / totalQuestions) * 1000f // Simulate ENEM scoring out of 1000
 

@@ -154,9 +154,9 @@ fun TaskFormScreen(
             AppButton(
                 text = "Salvar Tarefa",
                 onClick = {
-                    if (title.isNotBlank() && subjectId != null) {
-                        val newTask = Task(
-                            id = taskId ?: 0,
+                    if (title.isNotBlank() && subjectId != null && (taskId == null || existingTask != null)) {
+                        val newTask = (existingTask ?: Task(subjectId = subjectId!!, title = title)).copy(
+                            updatedAt = System.currentTimeMillis(),
                             title = title,
                             description = description,
                             subjectId = subjectId!!,
@@ -165,11 +165,10 @@ fun TaskFormScreen(
                             status = existingTask?.status ?: "pending"
                         )
                         if (taskId == null) {
-                            viewModel.addTask(newTask)
+                            viewModel.addTask(newTask) { navController.popBackStack() }
                         } else {
-                            viewModel.updateTask(newTask)
+                            viewModel.updateTask(newTask) { navController.popBackStack() }
                         }
-                        navController.popBackStack()
                     }
                 }
             )

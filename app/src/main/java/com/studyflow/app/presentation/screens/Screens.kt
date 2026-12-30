@@ -38,12 +38,12 @@ fun SubjectsScreen(
             availableSubjects = state.subjects,
             onDismiss = { showDeleteDialog = false; subjectToDelete = null },
             onConfirmDeleteAll = {
-                viewModel.deleteSubject(subjectToDelete!!, deleteTasks = true, moveToSubjectId = null)
+                viewModel.archiveSubject(subjectToDelete!!)
                 showDeleteDialog = false
                 subjectToDelete = null
             },
             onConfirmMoveTasks = { newSubjectId ->
-                viewModel.deleteSubject(subjectToDelete!!, deleteTasks = false, moveToSubjectId = newSubjectId)
+                viewModel.archiveSubject(subjectToDelete!!,newSubjectId)
                 showDeleteDialog = false
                 subjectToDelete = null
             }
@@ -94,7 +94,7 @@ fun SubjectsScreen(
                             rowSubjects.forEach { subject ->
                                 Box(modifier = Modifier.weight(1f)) {
                                     SubjectCard(
-                                        name = subject.name, 
+                                        name = if (subject.status == "archived") "Arquivada · ${subject.name}" else subject.name,
                                         topic = subject.professor, 
                                         icon = subject.icon.ifBlank { "📚" },
                                         containerColor = MaterialTheme.colorScheme.surface,

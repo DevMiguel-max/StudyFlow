@@ -39,29 +39,20 @@ class SubjectViewModel(private val repository: StudyFlowRepository) : ViewModel(
         }
     }
 
-    fun updateSubject(subject: Subject) {
+    fun updateSubject(subject: Subject, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
             repository.updateSubject(subject)
+            onSaved()
         }
     }
 
-    fun addSubjectWithPlan(subject: Subject) {
+    fun addSubjectWithPlan(subject: Subject, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            val id = repository.insertSubject(subject)
-            generateStudyPlan(subject.copy(id = id.toInt()))
-        }
-    }
-
-    fun updateSubjectWithPlan(subject: Subject) {
-        viewModelScope.launch {
-            repository.updateSubject(subject)
-            // Option 1: Delete all pending generated tasks and recreate
-            // For simplicity, we just delete pending tasks of this subject
-            val existingTasks = repository.getTasksForSubject(subject.id).first()
-            existingTasks.filter { it.status == "pending" }.forEach { 
-                repository.deleteTask(it)
+            repository.transaction {
+                val id = repository.insertSubject(subject)
+                generateStudyPlan(subject.copy(id = id.toInt()))
             }
-            generateStudyPlan(subject)
+            onSaved()
         }
     }
 
@@ -146,14 +137,17 @@ class SubjectViewModel(private val repository: StudyFlowRepository) : ViewModel(
         }
     }
 
-    fun deleteSubject(subject: Subject, deleteTasks: Boolean, moveToSubjectId: Int?) {
+    fun archiveSubject(subject: Subject, moveToSubjectId: Int? = null) {
         viewModelScope.launch {
-            if (deleteTasks) {
-                repository.deleteTasksBySubject(subject.id)
-            } else if (moveToSubjectId != null) {
-                repository.moveTasksToSubject(subject.id, moveToSubjectId)
+            repository.transaction {
+                if (moveToSubjectId != null) {
+                    if (moveToSubjectId == subject.id || repository.getSubjectById(moveToSubjectId)?.status != "active") return@transaction
+                    repository.getTasksForSubject(subject.id).first().filter { it.status == "pending" }.forEach {
+                        repository.updateTask(it.copy(subjectId = moveToSubjectId, updatedAt = System.currentTimeMillis()))
+                    }
+                }
+                repository.updateSubject(subject.copy(status = "archived", updatedAt = System.currentTimeMillis()))
             }
-            repository.deleteSubject(subject)
         }
     }
 }
