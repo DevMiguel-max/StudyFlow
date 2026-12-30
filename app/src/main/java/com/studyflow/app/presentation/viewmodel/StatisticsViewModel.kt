@@ -114,7 +114,8 @@ class StatisticsViewModel(private val repository: StudyFlowRepository) : ViewMod
                 repository.getAllReviewSchedules(),
                 repository.getAllEssaySubmissions(),
                 repository.getAllSimulations(),
-                repository.getAllEssayCorrections()
+                repository.getAllEssayCorrections(),
+                com.studyflow.app.domain.manager.studyClock()
                         ) { args: Array<Any?> ->
                 val sessions = args[0] as List<StudySession>
                 val profile = args[1] as? com.studyflow.app.data.local.UserProfile
@@ -329,33 +330,7 @@ class StatisticsViewModel(private val repository: StudyFlowRepository) : ViewMod
     }
 
     private fun calculateStreak(sessions: List<StudySession>): Int {
-        if (sessions.isEmpty()) return 0
-        val days = sessions.map { getStartOfDay(it.date) }.distinct().sortedDescending()
-        if (days.isEmpty()) return 0
-        
-        val today = getStartOfDay(System.currentTimeMillis())
-        var streak = 0
-        var currentCheckDay = today
-
-        if (days[0] == today) {
-            streak = 1
-            currentCheckDay = today - 24 * 60 * 60 * 1000L
-        } else if (days[0] == today - 24 * 60 * 60 * 1000L) {
-            streak = 0
-            currentCheckDay = today - 24 * 60 * 60 * 1000L
-        } else {
-            return 0
-        }
-
-        for (i in (if (streak == 1) 1 else 0) until days.size) {
-            if (days[i] == currentCheckDay) {
-                streak++
-                currentCheckDay -= 24 * 60 * 60 * 1000L
-            } else {
-                break
-            }
-        }
-        return streak
+        return com.studyflow.app.domain.manager.consecutiveDays(sessions.map { it.date },System.currentTimeMillis())
     }
 
     private fun getStartOfDay(time: Long): Long {

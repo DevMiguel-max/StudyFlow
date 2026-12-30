@@ -46,6 +46,14 @@ class StudyFlowApplication : Application(), androidx.work.Configuration.Provider
             active.value = graph
             val privacy = graph.koin.get<PrivacyManager>()
             jobs = process.launch {
+                launch {
+                    val manager = graph.koin.get<com.studyflow.app.domain.manager.GamificationManager>()
+                    privacy.isConsentAndAgeCompleted.distinctUntilChanged().collectLatest { accepted ->
+                        if (accepted) com.studyflow.app.domain.manager.studyClock()
+                            .distinctUntilChangedBy { com.studyflow.app.domain.manager.civilDay(it) }
+                            .collect { manager.seed(it) }
+                    }
+                }
                 launch { privacy.analyticsOptIn.collect { privacy.applyAnalytics(it) } }
                 launch {
                     val repo = graph.koin.get<StudyFlowRepository>()

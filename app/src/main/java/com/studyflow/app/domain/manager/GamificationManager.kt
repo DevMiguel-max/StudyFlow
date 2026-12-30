@@ -10,6 +10,37 @@ import java.util.Calendar
 
 class GamificationManager(private val repository: StudyFlowRepository) {
 
+    suspend fun seed(now: Long) = repository.transaction {
+        if (repository.getUserProfile().first() == null) repository.insertUserProfile(UserProfile(updatedAt = 0))
+        val existing = repository.getAllAchievements().first().associateBy { it.id }
+        val initialAchievements = listOf(
+                    Achievement("first_pomodoro", "Foco Inicial", "Complete o primeiro Pomodoro.", "🍅", "Bronze", "Pomodoro", 0, 1),
+                    Achievement("streak_3", "Iniciante Focado", "Complete 3 sessões consecutivas.", "🥉", "Bronze", "Geral", 0, 3),
+                    Achievement("streak_7", "Chama Acesa", "Complete 7 sessões consecutivas.", "🔥", "Prata", "Geral", 0, 7),
+                    Achievement("streak_30", "Mestre do Hábito", "Complete 30 sessões consecutivas.", "🏆", "Ouro", "Geral", 0, 30),
+                    Achievement("first_essay", "Escritor Iniciante", "Escreva a primeira redação.", "✍️", "Bronze", "Redação", 0, 1),
+                    Achievement("first_sim", "Preparado", "Faça o primeiro simulado.", "📝", "Prata", "Simulado", 0, 1),
+                    Achievement("tasks_100", "Produtivo", "Conclua 100 tarefas.", "✅", "Ouro", "Tarefas", 0, 100),
+                    Achievement("hours_100", "Veterano", "Complete 100 horas de estudo.", "⏱️", "Diamante", "Geral", 0, 6000),
+                    Achievement("flashcards_100", "Revisor", "Revise 100 flashcards.", "🧠", "Prata", "Revisão", 0, 100)
+                )
+        val missing = initialAchievements.filter { it.id !in existing }
+        if (missing.isNotEmpty()) repository.insertAchievements(missing)
+        val current = repository.getAllChallenges().first().associateBy { it.id }
+        val expiry = civilDay(now,1)
+        val weekday = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.DAY_OF_WEEK)
+        val monday = civilDay(now, (Calendar.MONDAY - weekday + 7) % 7).let {
+            if (it <= now) civilDay(it,7) else it
+        }
+        val fresh = listOf(
+            Challenge("task_daily","Produtividade","Conclua 3 tarefas.","DAILY",3,0,50,false,expiry),
+            Challenge("pomodoro_daily","Foco total","Complete 2 Pomodoros.","DAILY",2,0,60,false,expiry),
+            Challenge("revision_daily","Revisão","Faça uma revisão.","DAILY",1,0,40,false,expiry),
+            Challenge("task_weekly","Consistência","Conclua 12 tarefas.","WEEKLY",12,0,100,false,monday)
+        ).filter { (current[it.id]?.expiresAt ?: 0L) <= now }
+        if (fresh.isNotEmpty()) repository.insertChallenges(fresh)
+    }
+
     private val xpToLevelUp = listOf(
         0, 100, 250, 500, 850, 1300, 1850, 2500, 3250, 4100, 5050
     )

@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flatMapLatest
+import com.studyflow.app.domain.manager.studyClock
 import java.util.Calendar
 
 data class HomeState(
@@ -39,6 +41,7 @@ data class HomeState(
     val dueFlashcardsCount: Int = 0
 )
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val repository: StudyFlowRepository,
     private val studyTipService: StudyTipService
@@ -60,7 +63,7 @@ class HomeViewModel(
 
     private val baseState = combine(
         repository.getSubjects(),
-        repository.getTasks(),
+        combine(repository.getTasks(),studyClock()) { tasks,_ -> tasks },
         repository.getStudyPlans(),
         repository.getAllStudySessions(),
         repository.getUserProfile()
@@ -82,6 +85,7 @@ class HomeViewModel(
             set(Calendar.HOUR_OF_DAY, 23)
             set(Calendar.MINUTE, 59)
             set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND,999)
         }.timeInMillis
         
         val todaysTasks = pendingTasks.filter { it.date != null && it.date in todayStart..todayEnd }
@@ -132,7 +136,7 @@ class HomeViewModel(
     val state: StateFlow<HomeState> = combine(
         baseState,
         _tipState,
-        repository.getDueFlashcardsCount(System.currentTimeMillis())
+        studyClock().flatMapLatest { repository.getDueFlashcardsCount(it) }
     ) { base, tipInfo, dueCount ->
         base.copy(
             studyTip = tipInfo.first,
