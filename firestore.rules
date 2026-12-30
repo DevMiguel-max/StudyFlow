@@ -1,28 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() {
-      return request.auth != null;
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
-
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+    function profile(p) {
+      return p.keys().hasOnly(['id','updatedAt','xp','level','streakDays','maxStreakDays',
+        'lastStudyDate','avatarIcon','name','email','mainGoal','avatarColor',
+        'gamificationEnabled','soundsEnabled','notificationsEnabled'])
+        && p.id == 1 && p.name is string && p.name.size() <= 100
+        && p.email is string && p.email.size() <= 200
+        && p.updatedAt is int && p.updatedAt >= 0
+        && p.xp is int && p.xp >= 0 && p.xp <= 2147483647
+        && p.level is int && p.level >= 1 && p.level <= 100000
+        && p.streakDays is int && p.streakDays >= 0
+        && p.maxStreakDays is int && p.maxStreakDays >= p.streakDays
+        && p.lastStudyDate is int && p.lastStudyDate >= 0
+        && p.avatarIcon is string && p.avatarIcon.size() <= 32
+        && p.mainGoal is string && p.mainGoal.size() <= 500
+        && p.avatarColor is string && p.avatarColor.size() <= 32
+        && p.gamificationEnabled is bool && p.soundsEnabled is bool && p.notificationsEnabled is bool;
     }
-
-    function isValidUserProfile(data) {
-      return (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
-             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
-             (!('xp' in data) || data.xp is number) &&
-             (!('level' in data) || data.level is number) &&
-             (!('updatedAt' in data) || data.updatedAt is number);
-    }
-
-    match /users/{userId} {
-      allow read, delete: if isOwner(userId);
-      allow create, update: if isOwner(userId) && isValidUserProfile(request.resource.data);
-
-      match /{allChildren=**} {
-        allow read, write: if isOwner(userId);
+    match /users/{uid} {
+      allow get, delete: if owner(uid);
+      allow create, update: if owner(uid) && profile(request.resource.data);
+      match /{collection}/{doc} {
+        allow read, delete: if owner(uid) && collection in [
+          'subjects','tasks','study_goals','study_sessions','flashcards','study_notes',
+          'mind_map_nodes','essay_submissions','simulations','achievements','challenges',
+          'generated_materials','generated_questions','study_plans','exam_goals'
+        ];
       }
     }
   }
