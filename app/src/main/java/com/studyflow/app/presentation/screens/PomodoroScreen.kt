@@ -52,6 +52,21 @@ fun PomodoroScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            var selected by remember { mutableIntStateOf(subjectId) }
+            var expanded by remember { mutableStateOf(false) }
+            val current = state.currentSession?.subjectId ?: selected
+            val subject = state.subjects.find { it.id == current }
+            Box {
+                TextButton(enabled = state.currentSession == null,onClick = { expanded = true }) {
+                    Text(subject?.name ?: if (state.subjects.isEmpty()) "Crie uma disciplina antes de iniciar" else "Escolher disciplina")
+                }
+                DropdownMenu(expanded = expanded,onDismissRequest = { expanded = false }) {
+                    state.subjects.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.name) },onClick = { selected = option.id; expanded = false })
+                    }
+                }
+            }
+            state.error?.let { Text(it) }
             val phaseText = when (state.currentPhase) {
                 "focus" -> "Tempo de Foco"
                 "short_break" -> "Pausa Curta"
@@ -102,7 +117,7 @@ fun PomodoroScreen(
                     }
                 } else {
                     FloatingActionButton(
-                        onClick = { viewModel.startPomodoro(subjectId, taskId) },
+                        onClick = { subject?.let { viewModel.startPomodoro(it.id, if (it.id == subjectId) taskId else null) } },
                         containerColor = MaterialTheme.colorScheme.primary
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Iniciar", tint = MaterialTheme.colorScheme.onPrimary)
@@ -122,12 +137,11 @@ fun PomodoroScreen(
             AlertDialog(
                 onDismissRequest = { showFinishDialog = false },
                 title = { Text("Finalizar Sessão") },
-                text = { Text("Deseja finalizar esta sessão de estudos e salvar seu progresso?") },
+                text = { Text(if (state.totalTimeStudiedSeconds < 60) "Encerrar sem registro? É necessário um minuto de foco." else "Salvar os minutos de foco? Só ciclos concluídos dão XP.") },
                 confirmButton = {
                     Button(onClick = {
-                        viewModel.stopSession()
                         showFinishDialog = false
-                        navController.popBackStack()
+                        viewModel.stopSession { navController.popBackStack() }
                     }) {
                         Text("Sim, finalizar")
                     }

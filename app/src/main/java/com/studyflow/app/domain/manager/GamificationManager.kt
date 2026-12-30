@@ -126,7 +126,6 @@ class GamificationManager(private val repository: StudyFlowRepository) {
             }
             "SESSION_COMPLETED" -> {
                 addXp(15)
-                updateProgress("hours_100", 1)
             }
             "REVISION_COMPLETED" -> {
                 addXp(15)

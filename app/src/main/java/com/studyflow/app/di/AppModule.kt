@@ -88,7 +88,9 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     viewModel { TaskViewModel(get(), get()) }
     viewModel { CalendarViewModel(get()) }
     viewModel { StudyPlanViewModel(get()) }
-    viewModel { StudySessionViewModel(get(), get()) }
+    viewModel { StudySessionViewModel(get(), get(),
+        androidContext().getSharedPreferences("focus_$scope",android.content.Context.MODE_PRIVATE),
+        android.provider.Settings.Global.getInt(androidContext().contentResolver,android.provider.Settings.Global.BOOT_COUNT,-1)) }
     viewModel { PreparationViewModel(get()) }
     viewModel { EssayViewModel(get(), get(), get()) }
     viewModel { SimulationViewModel(get(), get()) }

@@ -61,7 +61,7 @@ class ProfileViewModel(
                     Achievement("first_essay", "Escritor Iniciante", "Escreva a primeira redação.", "✍️", "Bronze", "Redação", 0, 1),
                     Achievement("first_sim", "Preparado", "Faça o primeiro simulado.", "📝", "Prata", "Simulado", 0, 1),
                     Achievement("tasks_100", "Produtivo", "Conclua 100 tarefas.", "✅", "Ouro", "Tarefas", 0, 100),
-                    Achievement("hours_100", "Veterano", "Complete 100 horas de estudo.", "⏱️", "Diamante", "Geral", 0, 100),
+                    Achievement("hours_100", "Veterano", "Complete 100 horas de estudo.", "⏱️", "Diamante", "Geral", 0, 6000),
                     Achievement("flashcards_100", "Revisor", "Revise 100 flashcards.", "🧠", "Prata", "Revisão", 0, 100)
                 )
                 repository.insertAchievements(initialAchievements)
