@@ -31,6 +31,27 @@ fun StudyPlanFormScreen(
 ) {
     val state by viewModel.state.collectAsState()
 
+    var preview by remember { mutableStateOf<Pair<StudyPlan,com.studyflow.app.presentation.viewmodel.Schedule>?>(null) }
+    var blocked by remember { mutableStateOf(emptySet<Long>()) }
+    val pickerContext = LocalContext.current
+    preview?.let { (plan,draft) ->
+        AlertDialog(onDismissRequest = { preview = null },title = { Text("Prévia do plano") },text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("${draft.tasks.size} atividades")
+                if (draft.omitted.isNotEmpty()) Text("Sem horário: " + draft.omitted.joinToString())
+                draft.tasks.forEach { item ->
+                    Text(java.text.DateFormat.getDateInstance().format(Date(item.date!!)) +
+                        " · ${item.title} · ${item.estimatedMinutes} min")
+                }
+            }
+        },confirmButton = {
+            Button(enabled = draft.tasks.isNotEmpty(),onClick = {
+                preview = null
+                viewModel.addStudyPlan(plan,draft) { navController.popBackStack() }
+            }) { Text("Criar plano") }
+        },dismissButton = { TextButton(onClick = { preview = null }) { Text("Ajustar") } })
+    }
+
     var name by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("Melhorar em uma matéria") }
     var availableHoursPerDay by remember { mutableStateOf("2.0") }
@@ -190,8 +211,21 @@ fun StudyPlanFormScreen(
             
             Spacer(modifier = Modifier.height(24.dp))
             
+            TextButton(onClick = {
+                val c = Calendar.getInstance()
+                DatePickerDialog(pickerContext,{ _,y,m,d ->
+                    c.clear()
+                    c.set(y,m,d)
+                    blocked = blocked + c.timeInMillis
+                },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DATE)).show()
+            }) { Text("Bloquear data ou feriado") }
+            blocked.sorted().forEach { date ->
+                TextButton(onClick = { blocked = blocked - date }) {
+                    Text("Desbloquear " + java.text.DateFormat.getDateInstance().format(Date(date)))
+                }
+            }
             AppButton(
-                text = "Gerar Cronograma Inteligente",
+                text = "Ver prévia do plano",
                 onClick = {
                     if (name.isNotBlank() && endDate != null && selectedSubjects.isNotEmpty()) {
                         val plan = StudyPlan(
@@ -200,14 +234,12 @@ fun StudyPlanFormScreen(
                             subjectsInvolved = selectedSubjects.joinToString(","),
                             startDate = System.currentTimeMillis(),
                             endDate = endDate!!,
-                            availableHoursPerDay = availableHoursPerDay.toFloatOrNull() ?: 2f,
+                            availableHoursPerDay = availableHoursPerDay.replace(',','.').toFloatOrNull() ?: 0f,
                             availableDaysOfWeek = selectedDays.joinToString(","),
                             difficulty = difficulty.toInt(),
                             priority = priority.toInt()
                         )
-                        viewModel.addStudyPlan(plan) {
-                            navController.popBackStack()
-                        }
+                        viewModel.preview(plan,blocked) { preview = plan to it }
                     }
                 }
             )

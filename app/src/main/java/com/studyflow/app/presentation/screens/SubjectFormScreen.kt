@@ -214,7 +214,11 @@ fun SubjectFormScreen(
                             examDate = examDate
                         )
                         if (subjectId == null) {
-                            viewModel.addSubjectWithPlan(newSubject) { navController.popBackStack() }
+                            viewModel.addSubjectWithPlan(newSubject) { missing ->
+                                if (missing.isNotEmpty()) android.widget.Toast.makeText(context,
+                                    "Sem horário: " + missing.joinToString(),android.widget.Toast.LENGTH_LONG).show()
+                                navController.popBackStack()
+                            }
                         } else {
                             viewModel.updateSubject(newSubject) { navController.popBackStack() }
                         }

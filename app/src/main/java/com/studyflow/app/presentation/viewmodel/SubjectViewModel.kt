@@ -46,94 +46,22 @@ class SubjectViewModel(private val repository: StudyFlowRepository) : ViewModel(
         }
     }
 
-    fun addSubjectWithPlan(subject: Subject, onSaved: () -> Unit = {}) {
+    fun addSubjectWithPlan(subject: Subject, onSaved: (List<String>) -> Unit) {
         viewModelScope.launch {
-            repository.transaction {
-                val id = repository.insertSubject(subject)
-                generateStudyPlan(subject.copy(id = id.toInt()))
+            val omitted = repository.transaction {
+                val id = repository.insertSubject(subject).toInt()
+                if (subject.examContent.isBlank()) return@transaction emptyList<String>()
+                val now = System.currentTimeMillis()
+                val end = subject.examDate ?: Calendar.getInstance().apply { add(Calendar.DATE,30) }.timeInMillis
+                val plan = com.studyflow.app.data.local.StudyPlan(name = subject.name,goal = subject.studyGoal,
+                    subjectsInvolved = id.toString(),startDate = now,endDate = end,
+                    availableHoursPerDay = subject.availableHoursPerDay,availableDaysOfWeek = subject.availableDaysOfWeek,
+                    difficulty = subject.difficulty,priority = 2)
+                val preview = schedule(plan,listOf(subject.copy(id = id)),repository.getTasks().first())
+                repository.insertTasks(preview.tasks.map { it.copy(origin = "subject:$id") })
+                preview.omitted
             }
-            onSaved()
-        }
-    }
-
-    private suspend fun generateStudyPlan(subject: Subject) {
-        val topics = subject.examContent.split(",").map { it.trim() }.filter { it.isNotBlank() }
-        if (topics.isEmpty()) return
-
-        val daysOfWeek = subject.availableDaysOfWeek.split(",").mapNotNull { it.toIntOrNull() }.toSet()
-        if (daysOfWeek.isEmpty()) return
-
-        val targetDate = subject.examDate ?: (System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000) // Default 30 days
-        
-        val calendar = Calendar.getInstance()
-        var currentDate = System.currentTimeMillis()
-        
-        val newTasks = mutableListOf<Task>()
-        
-        // Simple algorithm: assign topics to available days
-        // We calculate max minutes per day based on availableHoursPerDay
-        val maxMinutesPerDay = (subject.availableHoursPerDay * 60).toInt()
-        val estimatedMinutesPerTopic = maxMinutesPerDay / (if (subject.difficulty > 3) 1 else 2).coerceAtLeast(1)
-
-        var topicIndex = 0
-        var safetyCounter = 0
-        
-        while (topicIndex < topics.size && currentDate < targetDate && safetyCounter < 365) {
-            calendar.timeInMillis = currentDate
-            val currentDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
-            
-            if (daysOfWeek.contains(currentDayOfWeek)) {
-                // Add study task
-                val topic = topics[topicIndex]
-                newTasks.add(
-                    Task(
-                        subjectId = subject.id,
-                        title = "Estudar: $topic",
-                        description = "Conteúdo gerado automaticamente para o objetivo: ${subject.studyGoal}",
-                        date = currentDate,
-                        priority = subject.difficulty,
-                        estimatedMinutes = estimatedMinutesPerTopic,
-                        type = "study"
-                    )
-                )
-                
-                // Add revision task 1 week later
-                val revCalendar = Calendar.getInstance()
-                revCalendar.timeInMillis = currentDate
-                revCalendar.add(Calendar.DAY_OF_YEAR, 7)
-                
-                // Adjust revision to an available day
-                var revSafety = 0
-                while (!daysOfWeek.contains(revCalendar.get(Calendar.DAY_OF_WEEK)) && revSafety < 7) {
-                    revCalendar.add(Calendar.DAY_OF_YEAR, 1)
-                    revSafety++
-                }
-                
-                if (revCalendar.timeInMillis < targetDate) {
-                    newTasks.add(
-                        Task(
-                            subjectId = subject.id,
-                            title = "Revisar: $topic",
-                            description = "Revisão espaçada gerada pelo StudyFlow",
-                            date = revCalendar.timeInMillis,
-                            priority = subject.difficulty,
-                            estimatedMinutes = estimatedMinutesPerTopic / 2,
-                            type = "revision"
-                        )
-                    )
-                }
-                
-                topicIndex++
-            }
-            
-            // Move to next day
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
-            currentDate = calendar.timeInMillis
-            safetyCounter++
-        }
-        
-        if (newTasks.isNotEmpty()) {
-            repository.insertTasks(newTasks)
+            onSaved(omitted)
         }
     }
 
