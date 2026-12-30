@@ -36,8 +36,8 @@ fun EssayEditorScreen(
     val scope = rememberCoroutineScope()
     var showConsentDialog by remember { mutableStateOf(false) }
 
-    var text by remember { mutableStateOf("") }
-    var timeSpentSeconds by remember { mutableStateOf(0) }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var timeSpentSeconds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     var isTimerRunning by remember { mutableStateOf(true) }
     var showMotivationalTexts by remember { mutableStateOf(false) }
 
@@ -73,14 +73,27 @@ fun EssayEditorScreen(
     val theme = state.currentTheme
     val isReadOnly = state.currentSubmission?.status == "graded"
 
+    fun leaveEditor() {
+        if (isReadOnly || state.isLoading || theme == null || (text.isBlank() && state.currentSubmission == null)) {
+            navController.popBackStack()
+        } else {
+            viewModel.saveSubmission(text,timeSpentSeconds,"draft") { navController.popBackStack() }
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = !showConsentDialog && !showMotivationalTexts) { leaveEditor() }
+    state.error?.let { message ->
+        AlertDialog(onDismissRequest = viewModel::clearError, title = { Text("Redação") },
+            text = { Text(message) },confirmButton = {
+                TextButton(onClick = viewModel::clearError) { Text("Voltar ao texto") }
+            })
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Editor", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = { 
-                        if (isReadOnly || state.isLoading) navController.popBackStack()
-                        else viewModel.saveSubmission(text, timeSpentSeconds, "draft") { navController.popBackStack() }
+                        leaveEditor()
                     }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
                     }
@@ -111,6 +124,7 @@ fun EssayEditorScreen(
                 .padding(padding)
                 .padding(16.dp)
         ) {
+            if (state.isLoading) Text("Texto salvo. Correção orientativa em andamento. Sair pode interromper a análise.")
             if (theme != null) {
                 Text(theme.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -139,7 +153,7 @@ fun EssayEditorScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 placeholder = { Text("Comece a escrever sua redação aqui...") },
-                readOnly = isReadOnly
+                readOnly = isReadOnly || state.isLoading || theme == null
             )
         }
 

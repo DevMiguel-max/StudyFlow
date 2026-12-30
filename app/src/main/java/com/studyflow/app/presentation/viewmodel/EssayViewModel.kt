@@ -85,7 +85,7 @@ class EssayViewModel(
     private val saveLock = kotlinx.coroutines.sync.Mutex()
 
     fun saveSubmission(text: String, timeSpentSeconds: Int, status: String, onSaved: () -> Unit = {}) {
-        val themeId = state.value.currentTheme?.id ?: return
+        val themeId = _state.value.currentTheme?.id ?: _state.value.currentSubmission?.themeId ?: return
         viewModelScope.launch {
             try {
                 saveLock.withLock {
@@ -97,8 +97,12 @@ class EssayViewModel(
                             timeSpentSeconds = timeSpentSeconds,status = status,wordCount = words,charCount = text.length)
                         fresh.copy(id = repository.insertEssaySubmission(fresh).toInt())
                     } else {
-                        old.copy(text = text,timeSpentSeconds = timeSpentSeconds,status = status,
-                            wordCount = words,charCount = text.length).also { repository.updateEssaySubmission(it) }
+                        repository.transaction {
+                            check(repository.getEssaySubmissionById(old.id) == old)
+                            old.copy(text = text,timeSpentSeconds = timeSpentSeconds,status = status,
+                                updatedAt = System.currentTimeMillis(),wordCount = words,charCount = text.length)
+                                .also { repository.updateEssaySubmission(it) }
+                        }
                     }
                     _state.update { it.copy(currentSubmission = item,error = null) }
                 }
@@ -120,8 +124,9 @@ class EssayViewModel(
     }
 
     fun requestCorrection(submissionId: Int, model: String = com.studyflow.app.domain.ai.AIConfig.MODEL, rigor: String = "Normal", detailed: Boolean = true) {
+        if (_state.value.isLoading) return
+        _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
             try {
                 val submission = repository.getEssaySubmissionById(submissionId) ?: throw Exception("Redação não encontrada.")
                 if (submission.text.trim().split("\\s+".toRegex()).size < 50) {
@@ -175,9 +180,12 @@ class EssayViewModel(
                 )
                 
                 repository.transaction {
+                    check(repository.getEssaySubmissionById(submissionId) == submission) {
+                        "A redação mudou durante a correção. Reabra a versão mais recente e tente novamente."
+                    }
                     val previous = repository.getEssayCorrectionForSubmission(submissionId)
                     repository.insertEssayCorrection(correction.copy(id = previous?.id ?: 0))
-                    repository.updateEssaySubmission(submission.copy(status = "graded"))
+                    repository.updateEssaySubmission(submission.copy(status = "graded",updatedAt = System.currentTimeMillis()))
                     if (previous == null) gamificationManager.completeAction("ESSAY_COMPLETED")
                 }
                 
