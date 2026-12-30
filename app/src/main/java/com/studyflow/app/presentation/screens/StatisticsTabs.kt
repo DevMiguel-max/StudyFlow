@@ -120,9 +120,9 @@ fun MethodsTab(state: StatisticsState) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("Mais Usada", modifier = Modifier.padding(horizontal = 4.dp)) }
                         }
-                        if (stat.isMostEfficient) {
+                        if (stat.hasMostSessions) {
                             Spacer(modifier = Modifier.width(8.dp))
-                            Badge(containerColor = Color(0xFF16A34A)) { Text("Mais Eficiente", modifier = Modifier.padding(horizontal = 4.dp)) }
+                            Badge(containerColor = Color(0xFF16A34A)) { Text("Mais sessões", modifier = Modifier.padding(horizontal = 4.dp)) }
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -216,13 +216,13 @@ fun GoalsTab(state: StatisticsState) {
                     LinearProgressIndicator(progress = { goalStat.progressPercent / 100f }, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${goalStat.progressPercent.toInt()}% Concluído", style = MaterialTheme.typography.labelSmall)
+                        Text("${goalStat.progressPercent.toInt()}% das tarefas vinculadas", style = MaterialTheme.typography.labelSmall)
                         if (goalStat.daysLeft != null) {
                             Text("${goalStat.daysLeft} dias restantes", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Tempo investido: ${goalStat.timeInvested / 60}h", style = MaterialTheme.typography.labelSmall)
+                    Text("Sessões vinculadas: ${goalStat.timeInvested} min", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

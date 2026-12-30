@@ -68,7 +68,7 @@ data class MethodStat(
     val timeStudied: Int,
     val sessionsCount: Int,
     val isMostUsed: Boolean = false,
-    val isMostEfficient: Boolean = false
+    val hasMostSessions: Boolean = false
 )
 
 data class EssayStat(
@@ -192,17 +192,17 @@ class StatisticsViewModel(private val repository: StudyFlowRepository) : ViewMod
                 timeStudied = sess.sumOf { it.durationMinutes },
                 sessionsCount = sess.size,
                 isMostUsed = false,
-                isMostEfficient = false
+                hasMostSessions = false
             )
         }.sortedByDescending { it.timeStudied }
         
         val maxTimeMethod = methodStatsList.maxByOrNull { it.timeStudied }?.methodId
-        val maxEffMethod = methodStatsList.maxByOrNull { it.sessionsCount }?.methodId 
+        val mostSessionsMethod = methodStatsList.maxByOrNull { it.sessionsCount }?.methodId 
         
         val finalMethodStats = methodStatsList.map { 
             it.copy(
                 isMostUsed = it.methodId == maxTimeMethod,
-                isMostEfficient = it.methodId == maxEffMethod
+                hasMostSessions = it.methodId == mostSessionsMethod
             )
         }
 
@@ -237,15 +237,17 @@ class StatisticsViewModel(private val repository: StudyFlowRepository) : ViewMod
 
         // Goal Stats
         val goalStatsList = goals.map { goal ->
+            val linked = tasks.filter { it.origin == "study_goal" && it.goalId == goal.id }
+            val taskIds = linked.map { it.id }.toSet()
             val daysLeft = goal.date?.let { 
                 val diff = it - now
                 if (diff > 0) TimeUnit.MILLISECONDS.toDays(diff).toInt() else 0 
             }
             GoalStat(
                 goal = goal,
-                progressPercent = (completedSessions.size * 5f).coerceAtMost(100f), // Mock
+                progressPercent = 100f * linked.count { it.status == "completed" } / linked.size.coerceAtLeast(1),
                 daysLeft = daysLeft,
-                timeInvested = completedSessions.sumOf { it.durationMinutes } // Mock
+                timeInvested = completedSessions.filter { it.taskId in taskIds }.sumOf { it.durationMinutes }
             )
         }
 

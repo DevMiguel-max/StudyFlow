@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.studyflow.app.domain.repository.StudyFlowRepository
 import org.koin.compose.koinInject
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,6 +26,7 @@ fun GoalTypeScreen(
     targetType: String,
     repository: StudyFlowRepository = koinInject()
 ) {
+    val scope = rememberCoroutineScope()
     val goals by repository.getAllStudyGoals().collectAsState(initial = emptyList())
     val simulations by repository.getAllSimulations().collectAsState(initial = emptyList())
     
@@ -43,8 +45,8 @@ fun GoalTypeScreen(
             )
         },
         floatingActionButton = {
-            if (filteredGoals.isEmpty()) {
-                FloatingActionButton(onClick = { navController.navigate("exam_goal_form") }) {
+            if (filteredGoals.isNotEmpty()) {
+                FloatingActionButton(onClick = { navController.navigate("exam_goal_form?kind=$targetType") }) {
                     Icon(Icons.Default.Add, contentDescription = "Criar Objetivo")
                 }
             }
@@ -65,7 +67,7 @@ fun GoalTypeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { navController.navigate("exam_goal_form") }) {
+                    Button(onClick = { navController.navigate("exam_goal_form?kind=$targetType") }) {
                         Text("Criar Objetivo")
                     }
                 }
@@ -84,6 +86,15 @@ fun GoalTypeScreen(
                                 Text("Curso: ${goal.course}", style = MaterialTheme.typography.bodyMedium)
                             }
                             Text("Status: ${goal.status}", style = MaterialTheme.typography.bodySmall)
+                            goal.date?.let { Text(java.text.DateFormat.getDateInstance().format(java.util.Date(it))) }
+                            Row {
+                                TextButton(onClick = { navController.navigate("exam_goal_form?kind=$targetType&id=${goal.id}") }) { Text("Editar") }
+                                val archived = goal.status == "archived"
+                                TextButton(onClick = { scope.launch {
+                                    repository.updateStudyGoal(goal.copy(updatedAt = System.currentTimeMillis(),
+                                        status = if (archived) "active" else "archived"))
+                                } }) { Text(if (archived) "Reativar" else "Arquivar") }
+                            }
                         }
                     }
                 }

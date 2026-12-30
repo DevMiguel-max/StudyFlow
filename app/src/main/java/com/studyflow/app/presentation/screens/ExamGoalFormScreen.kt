@@ -22,15 +22,33 @@ import java.util.*
 @Composable
 fun ExamGoalFormScreen(
     navController: NavController,
+    initialType: String,
+    id: Int,
     repository: StudyFlowRepository = koinInject()
 ) {
-    var type by remember { mutableStateOf("ENEM") }
+    var type by remember { mutableStateOf(initialType) }
     var title by remember { mutableStateOf("") }
     var course by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("") }
     var institution by remember { mutableStateOf("") }
     var targetScore by remember { mutableStateOf("") }
 
+    val goals by remember(repository) { repository.getAllStudyGoals() }.collectAsState(emptyList())
+    val current = goals.find { it.id == id }
+    var date by remember { mutableStateOf<Long?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(current?.id) {
+        current?.let {
+            type = it.type
+            title = it.title
+            course = it.course.orEmpty()
+            institution = it.institution.orEmpty()
+            role = it.role.orEmpty()
+            date = it.date
+            targetScore = it.targetScore?.toString().orEmpty()
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     
     Scaffold(
@@ -80,21 +98,33 @@ fun ExamGoalFormScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            AppButton(text = "Salvar Objetivo", onClick = {
+            OutlinedButton(onClick = {
+                val day = Calendar.getInstance().apply { date?.let { timeInMillis = it } }
+                android.app.DatePickerDialog(context,{ _,y,m,d ->
+                    day.clear()
+                    day.set(y,m,d,12,0)
+                    date = day.timeInMillis
+                },day.get(Calendar.YEAR),day.get(Calendar.MONTH),day.get(Calendar.DAY_OF_MONTH)).show()
+            }) { Text(date?.let { java.text.DateFormat.getDateInstance().format(Date(it)) } ?: "Escolher data da prova") }
+            val score = targetScore.replace(',', '.').toFloatOrNull()
+            Button(enabled = !saving && title.isNotBlank() && date != null && (id == 0 || current != null) &&
+                (targetScore.isBlank() || (score != null && score.isFinite() && score >= 0)),onClick = {
+                saving = true
                 coroutineScope.launch {
-                    val goal = StudyGoal(
+                    val goal = (current ?: StudyGoal(type = type,title = title)).copy(
+                        updatedAt = System.currentTimeMillis(),
                         type = type,
                         title = title.ifBlank { "Novo Objetivo" },
                         course = course.takeIf { it.isNotBlank() },
                         role = role.takeIf { it.isNotBlank() },
                         institution = institution.takeIf { it.isNotBlank() },
-                        targetScore = targetScore.toFloatOrNull(),
-                        date = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000 // Mock 30 days ahead
+                        targetScore = score,
+                        date = date
                     )
-                    repository.insertStudyGoal(goal)
+                    if (current == null) repository.insertStudyGoal(goal) else repository.updateStudyGoal(goal)
                     navController.popBackStack()
                 }
-            })
+            }) { Text("Salvar objetivo") }
         }
     }
 }

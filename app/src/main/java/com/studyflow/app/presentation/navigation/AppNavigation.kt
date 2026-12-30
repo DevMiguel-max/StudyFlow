@@ -175,7 +175,13 @@ fun AppNavigation(
 
             // Phase 6
             composable("preparation") { PreparationScreen(navController) }
-            composable("exam_goal_form") { ExamGoalFormScreen(navController) }
+            composable("exam_goal_form?kind={kind}&id={id}", arguments = listOf(
+                navArgument("kind") { type = NavType.StringType; defaultValue = "ENEM" },
+                navArgument("id") { type = NavType.IntType; defaultValue = 0 }
+            )) { entry ->
+                ExamGoalFormScreen(navController,entry.arguments?.getString("kind") ?: "ENEM",
+                    entry.arguments?.getInt("id") ?: 0)
+            }
             composable("enem") { GoalTypeScreen(navController, "ENEM") }
             composable("vestibulares") { GoalTypeScreen(navController, "Vestibular") }
             composable("essay_module") { EssayModuleScreen(navController) }

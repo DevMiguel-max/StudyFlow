@@ -34,6 +34,10 @@ fun TaskFormScreen(
         state.tasks.find { it.id == taskId }
     }
 
+    val repository = org.koin.compose.koinInject<com.studyflow.app.domain.repository.StudyFlowRepository>()
+    val goals by remember(repository) { repository.getAllStudyGoals() }.collectAsState(emptyList())
+    var linkedGoal by remember { mutableStateOf<Int?>(null) }
+    var changedGoal by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var subjectId by remember { mutableStateOf<Int?>(null) }
@@ -45,6 +49,7 @@ fun TaskFormScreen(
         existingTask?.let {
             title = it.title
             description = it.description
+            linkedGoal = it.goalId.takeIf { _ -> it.origin == "study_goal" }
             subjectId = it.subjectId
             priority = it.priority.toFloat()
             estimatedMinutes = it.estimatedMinutes.toString()
@@ -141,6 +146,13 @@ fun TaskFormScreen(
                 singleLine = true
             )
 
+            if (goals.isNotEmpty()) Text("Objetivo de estudo")
+            goals.filter { it.status == "active" || it.id == linkedGoal }.forEach { goal ->
+                FilterChip(selected = goal.id == linkedGoal, onClick = {
+                    linkedGoal = if (linkedGoal == goal.id) null else goal.id
+                    changedGoal = true
+                },label = { Text(goal.title) })
+            }
             Text("Prioridade: ${when(priority.toInt()) { 1 -> "Baixa" 2 -> "Média" else -> "Alta" }}", style = MaterialTheme.typography.labelLarge)
             Slider(
                 value = priority,
@@ -160,6 +172,9 @@ fun TaskFormScreen(
                             title = title,
                             description = description,
                             subjectId = subjectId!!,
+                            goalId = if (changedGoal) linkedGoal else existingTask?.goalId,
+                            origin = if (!changedGoal) existingTask?.origin ?: "normal"
+                                else if (linkedGoal != null) "study_goal" else "normal",
                             priority = priority.toInt(),
                             estimatedMinutes = estimatedMinutes.toIntOrNull() ?: 0,
                             status = existingTask?.status ?: "pending"
