@@ -27,7 +27,7 @@ data class AITutorState(
 
 class AITutorViewModel(
     private val repository: StudyFlowRepository,
-    private val aiService: AITutorService = AITutorService()
+    private val aiService: AITutorService
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AITutorState())

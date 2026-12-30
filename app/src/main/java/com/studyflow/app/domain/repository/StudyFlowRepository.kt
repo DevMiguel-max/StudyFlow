@@ -4,6 +4,10 @@ import com.studyflow.app.data.local.*
 import kotlinx.coroutines.flow.Flow
 
 interface StudyFlowRepository {
+    suspend fun claimReward(key: String): Boolean
+    suspend fun <T> transaction(block: suspend () -> T): T
+    suspend fun recordAnswer(id: Int, answer: String, right: Boolean): Boolean
+
     fun getSubjects(): Flow<List<Subject>>
     suspend fun getSubjectById(id: Int): Subject?
     suspend fun insertSubject(subject: Subject): Long

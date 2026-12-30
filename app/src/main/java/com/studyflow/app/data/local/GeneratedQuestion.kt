@@ -17,5 +17,6 @@ data class GeneratedQuestion(
     val source: String? = null,
     val isAnswered: Boolean = false,
     val wasCorrect: Boolean = false,
+    val selectedAnswer: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
+        RewardEvent::class,
         Subject::class,
         Task::class,
         StudyMethod::class,
@@ -43,7 +44,7 @@ import androidx.room.RoomDatabase
         MentorHistory::class
         , AICacheEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class StudyFlowDatabase : RoomDatabase() {

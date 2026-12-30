@@ -79,7 +79,7 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     single<AuthRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineAuth else AuthRepositoryImpl(get(), get(), get(), get(), androidContext(), uid) }
     single<SyncRepository> { if (auth == null) com.studyflow.app.data.repository.OfflineSync else SyncRepositoryImpl(get(), get(), get<com.studyflow.app.data.local.StudyFlowDatabase>().studyFlowDao()) }
     single<com.studyflow.app.domain.repository.MentorRepository> { com.studyflow.app.data.repository.MentorRepositoryImpl(get()) }
-    single<StudyFlowRepository> { StudyFlowRepositoryImpl(get()) }
+    single<StudyFlowRepository> { StudyFlowRepositoryImpl(get(), get()) }
     single { com.studyflow.app.domain.manager.GamificationManager(get()) }
     
     viewModel { com.studyflow.app.presentation.viewmodel.MentorViewModel(get(), get(), get()) }
@@ -90,12 +90,12 @@ fun appModule(auth: FirebaseAuth?, uid: String?) = module {
     viewModel { StudyPlanViewModel(get()) }
     viewModel { StudySessionViewModel(get(), get()) }
     viewModel { PreparationViewModel(get()) }
-    viewModel { EssayViewModel(get(), get()) }
+    viewModel { EssayViewModel(get(), get(), get()) }
     viewModel { SimulationViewModel(get(), get()) }
     viewModel { StatisticsViewModel(get()) }
     viewModel { ProfileViewModel(get(), get()) }
     viewModel { AuthViewModel(get(), get(), get()) }
     viewModel { SyncViewModel(get()) }
-    viewModel { com.studyflow.app.presentation.viewmodel.AITutorViewModel(get()) }
+    viewModel { com.studyflow.app.presentation.viewmodel.AITutorViewModel(get(), get()) }
     viewModel { com.studyflow.app.presentation.viewmodel.FlashcardReviewViewModel(get(), get()) }
 }

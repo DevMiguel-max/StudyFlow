@@ -61,22 +61,31 @@ class TaskViewModel(private val repository: StudyFlowRepository, private val gam
     fun onFilterPriorityChanged(priority: Int?) { _filterState.value = _filterState.value.copy(priority = priority) }
     fun onFilterCompletedChanged(completed: Boolean?) { _filterState.value = _filterState.value.copy(completed = completed) }
 
-    fun addTask(task: Task) {
+    fun addTask(task: Task, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
             repository.insertTask(task)
+            onSaved()
         }
     }
 
-    fun updateTask(task: Task) {
+    fun updateTask(task: Task, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
             repository.updateTask(task)
+            onSaved()
         }
     }
     
     fun toggleTaskStatus(task: Task) {
         viewModelScope.launch {
-            val newStatus = if (task.status == "completed") "pending" else "completed"
-            repository.updateTask(task.copy(status = newStatus))
+            repository.transaction {
+                val current = repository.getTaskById(task.id) ?: return@transaction
+                if (current.status != task.status) return@transaction
+                val completed = current.status != "completed"
+                repository.updateTask(current.copy(status = if (completed) "completed" else "pending",
+                    updatedAt = System.currentTimeMillis()))
+                if (completed && repository.getUserProfile().first()?.gamificationEnabled == true &&
+                    repository.claimReward("task:${current.id}")) gamificationManager.completeAction("TASK_COMPLETED")
+            }
         }
     }
 

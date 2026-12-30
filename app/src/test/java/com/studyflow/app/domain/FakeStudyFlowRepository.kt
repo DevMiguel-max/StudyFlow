@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
 open class FakeStudyFlowRepository : StudyFlowRepository {
+    private val rewards = mutableSetOf<String>()
+    override suspend fun claimReward(key: String) = rewards.add(key)
+    override suspend fun <T> transaction(block: suspend () -> T) = block()
+    override suspend fun recordAnswer(id: Int, answer: String, right: Boolean) = false
     var userProfileState = MutableStateFlow<UserProfile?>(null)
     var updatedUserProfile: UserProfile? = null
     val insertedSimulations = mutableListOf<Simulation>()

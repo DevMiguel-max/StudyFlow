@@ -3,10 +3,15 @@ package com.studyflow.app.data.repository
 import com.studyflow.app.data.local.*
 import com.studyflow.app.domain.repository.StudyFlowRepository
 import kotlinx.coroutines.flow.Flow
+import androidx.room.withTransaction
 
 class StudyFlowRepositoryImpl(
-    private val dao: StudyFlowDao
+    private val dao: StudyFlowDao, private val database: StudyFlowDatabase
 ) : StudyFlowRepository {
+    override suspend fun claimReward(key: String) = dao.claimReward(RewardEvent(key, System.currentTimeMillis())) != -1L
+    override suspend fun <T> transaction(block: suspend () -> T): T = database.withTransaction(block)
+    override suspend fun recordAnswer(id: Int, answer: String, right: Boolean) = dao.recordAnswer(id, answer, right) == 1
+
     override fun getSubjects(): Flow<List<Subject>> = dao.getAllSubjects()
     override suspend fun getSubjectById(id: Int): Subject? = dao.getSubjectById(id)
     override suspend fun insertSubject(subject: Subject): Long = dao.insertSubject(subject)
@@ -97,7 +102,7 @@ class StudyFlowRepositoryImpl(
     // Gamification
     override fun getUserProfile() = dao.getUserProfile()
     override suspend fun insertUserProfile(userProfile: com.studyflow.app.data.local.UserProfile) = dao.insertUserProfile(userProfile)
-    override suspend fun updateUserProfile(userProfile: com.studyflow.app.data.local.UserProfile) = dao.updateUserProfile(userProfile)
+    override suspend fun updateUserProfile(userProfile: com.studyflow.app.data.local.UserProfile) = dao.updateUserProfile(userProfile.copy(updatedAt = System.currentTimeMillis()))
     
     override fun getAllAchievements() = dao.getAllAchievements()
     override suspend fun insertAchievements(achievements: List<com.studyflow.app.data.local.Achievement>) = dao.insertAchievements(achievements)

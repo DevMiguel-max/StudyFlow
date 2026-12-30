@@ -5,6 +5,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StudyFlowDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun claimReward(event: RewardEvent): Long
+
+    @Query("UPDATE generated_questions SET isAnswered=1, wasCorrect=:right, selectedAnswer=:answer WHERE id=:id AND isAnswered=0")
+    suspend fun recordAnswer(id: Int, answer: String, right: Boolean): Int
+
     @Query("SELECT * FROM generated_materials ORDER BY createdAt DESC")
     fun getAllGeneratedMaterials(): kotlinx.coroutines.flow.Flow<List<GeneratedMaterial>>
 
@@ -204,7 +210,7 @@ interface StudyFlowDao {
     @Update
     suspend fun updateEssaySubmission(submission: EssaySubmission)
 
-    @Query("SELECT * FROM essay_corrections WHERE submissionId = :submissionId LIMIT 1")
+    @Query("SELECT * FROM essay_corrections WHERE submissionId = :submissionId ORDER BY id DESC LIMIT 1")
     suspend fun getEssayCorrectionForSubmission(submissionId: Int): EssayCorrection?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

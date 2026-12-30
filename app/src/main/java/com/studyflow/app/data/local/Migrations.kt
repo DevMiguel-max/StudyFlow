@@ -372,7 +372,15 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("CREATE TABLE IF NOT EXISTS reward_events (eventKey TEXT NOT NULL PRIMARY KEY, awardedAt INTEGER NOT NULL)")
+        database.execSQL("ALTER TABLE generated_questions ADD COLUMN selectedAnswer TEXT")
+    }
+}
+
 val ALL_MIGRATIONS = arrayOf(
+    MIGRATION_14_15,
     MIGRATION_3_4,
     MIGRATION_4_5,
     MIGRATION_5_6,

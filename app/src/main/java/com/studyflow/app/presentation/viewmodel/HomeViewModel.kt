@@ -41,7 +41,7 @@ data class HomeState(
 
 class HomeViewModel(
     private val repository: StudyFlowRepository,
-    private val studyTipService: StudyTipService = StudyTipService()
+    private val studyTipService: StudyTipService
 ) : ViewModel() {
 
     private val _tipState = MutableStateFlow<Pair<StudyTip?, Boolean>>(Pair(null, true))
