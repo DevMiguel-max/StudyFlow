@@ -29,3 +29,6 @@
 }
 -keep class com.studyflow.app.data.local.** { *; }
 -keep class com.studyflow.app.domain.** { *; }
+
+# PDFBox Android text extraction does not use the optional JPX image decoder.
+-dontwarn com.gemalto.jp2.JP2Decoder
