@@ -60,40 +60,44 @@ A documentação técnica detalhada está em [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ### Pré-requisitos
 
-- Android Studio com suporte às versões de Kotlin e Android Gradle Plugin declaradas no projeto.
-- JDK 17 ou compatível com a configuração do Gradle/AGP.
-- Android SDK configurado conforme o `compileSdk` de [app/build.gradle.kts](app/build.gradle.kts).
-- Dispositivo ou emulador Android compatível com a versão mínima declarada no projeto.
-- Um projeto Firebase de desenvolvimento para testar autenticação, Firestore e integrações de IA.
+Use JDK 21, Android SDK Platform 36.1, Build Tools 36.0.0, Platform Tools e o Gradle Wrapper 9.3.1 versionado. O app requer Android 7.0 ou superior (API 24) e tem target 36. Confira a [compatibilidade do AGP 9.1.1](https://developer.android.com/build/releases/agp-9-1-0-release-notes). Configure JAVA_HOME e ANDROID_HOME, ou sdk.dir no local.properties da máquina. Aceite as licenças dos pacotes do SDK no ambiente de desenvolvimento. A primeira resolução de dependências e imagens Robolectric exige conexão.
 
-### Primeiros passos
+Use uma cópia de trabalho desta branch, na pasta que contém gradlew. A assinatura debug é gerenciada pelo Android. A tarefa release gera um artefato minificado sem assinatura se não houver configuração externa. Não inclua material de assinatura no Git.
 
-1. Clone o repositório:
+### Linux
 
-   ```bash
-   git clone https://github.com/DevMiguel-max/StudyFlow.git
-   cd StudyFlow
-   ```
+```sh
+sdkmanager "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+python3 -m pip install Pillow
+python3 tools/check_resources.py
+./gradlew --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew --no-configuration-cache :app:assembleRelease
+# Com um emulador de teste descartável iniciado
+./gradlew --no-configuration-cache :app:connectedDebugAndroidTest
+```
 
-2. Abra a pasta no Android Studio e confira as configurações do SDK, JDK, Gradle e assinatura de debug.
-3. Para testar os recursos conectados, cadastre o aplicativo Android `com.studyflow.app` no seu próprio projeto Firebase, configure serviços necessários e coloque o arquivo `google-services.json` na pasta `app/`. Não publique credenciais, chaves de serviço nem arquivos privados de assinatura.
-4. Sincronize o projeto Gradle e execute a configuração `app` em um dispositivo ou emulador.
+### Windows PowerShell
 
-> A preparação de um build reproduzível do zero ainda está em andamento. O repositório não inclui o Gradle Wrapper completo nem uma configuração Firebase de produção pronta para terceiros; poderá ser necessário ajustar o ambiente e a assinatura local antes de compilar.
+```powershell
+sdkmanager.bat "platforms;android-36.1" "build-tools;36.0.0" "platform-tools"
+py -3.12 -m pip install Pillow
+py -3.12 tools/check_resources.py
+.\gradlew.bat --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+.\gradlew.bat --no-configuration-cache :app:assembleRelease
+.\gradlew.bat --no-configuration-cache :app:connectedDebugAndroidTest
+```
+
+A verificação de recursos requer Python 3.11 ou superior. A saída de depuração fica em `app/build/outputs/apk/debug/app-debug.apk`. Só instale em ambiente isolado para testes com dados fictícios. Teste a migração Room 14→15 apenas em bancos sintéticos. Não substituir uma instalação com dados pessoais.
+
+### Conta e nuvem
+
+Esta versão de teste permite entrar como convidado após a seleção de idade e o aceite local. Para testar login, sincronização e IA, registre o pacote `com.studyflow.app` em um projeto Firebase de homologação. Ative os provedores de autenticação usados, Firestore, Firebase AI Logic com o backend Google AI e App Check. Configure o arquivo local `app/google-services.json` e o ID do banco de teste. Mantenha credenciais e tokens de depuração fora do Git. Consulte o [guia de configuração do Firebase](https://firebase.google.com/docs/android/setup) e o [guia do Firebase AI Logic](https://firebase.google.com/docs/ai-logic/get-started).
+
+A sincronização cobre o perfil. A exportação JSON v2 é para portabilidade, sem restauração integrada, anexos externos ou associação automática do legado. A interface de mapas usa texto. O extrator não tem OCR. Os textos legais ainda dependem de revisão do responsável.
 
 ## 🧪 Testes e status do projeto
 
-O StudyFlow está em desenvolvimento ativo. O código inclui testes de unidade e testes instrumentados para áreas como flashcards, pontuação, gamificação, processamento de documentos e migrações de banco de dados.
-
-Os testes da aplicação completa e a compilação Android precisam ser validados em um ambiente configurado com o SDK e um dispositivo ou emulador. Não há APK estável publicado neste repositório neste momento.
-
-### Próximas etapas
-
-- Melhorar a documentação de instalação e tornar o build reproduzível.
-- Ampliar a cobertura de testes automatizados e a validação em dispositivos.
-- Refinar os fluxos de organização, foco e revisão.
-- Reforçar a segurança, a proteção dos dados e a confiabilidade dos recursos de IA e sincronização.
-- Facilitar contribuições da comunidade.
+O workflow em .github/workflows/android.yml é para validação, sem publicação. Os testes de interface esperam uma instalação de teste limpa, sem configuração de nuvem.
 
 ## 🤝 Como contribuir
 
