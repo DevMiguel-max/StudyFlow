@@ -108,10 +108,10 @@ internal fun launchGoogleSignIn(
                 viewModel.setError("Tipo de credencial incompatível retornado pelo Google.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("AuthScreens", "Google Sign-In cancelado ou dispensado", e)
+            Log.w("AuthScreens", "Google Sign-In cancelado ou dispensado")
             viewModel.setLoading(false)
         } catch (e: Exception) {
-            Log.e("AuthScreens", "Erro no fluxo de autenticação com o Google", e)
+            Log.e("AuthScreens", "Erro no fluxo de autenticação com o Google")
             viewModel.setError(e.localizedMessage ?: "Falha ao autenticar com o Google.")
         }
     }

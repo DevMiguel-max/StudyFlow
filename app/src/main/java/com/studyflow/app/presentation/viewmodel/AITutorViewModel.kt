@@ -104,7 +104,7 @@ class AITutorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("AITutorViewModel", "Erro ao se comunicar com o tutor AI", e)
+                Log.e("AITutorViewModel", "Erro ao se comunicar com o tutor AI")
                 _state.update { it.copy(error = e.localizedMessage ?: "Erro ao se comunicar com o tutor AI.") }
             } finally {
                 _state.update { it.copy(isGenerating = false) }
@@ -140,7 +140,7 @@ class AITutorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("AITutorViewModel", "Erro ao regenerar resposta", e)
+                Log.e("AITutorViewModel", "Erro ao regenerar resposta")
                 _state.update { it.copy(error = e.localizedMessage ?: "Erro ao regenerar resposta.") }
             } finally {
                 _state.update { it.copy(isGenerating = false) }

@@ -32,7 +32,7 @@ class DocumentAnalyzerService(
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     
     suspend fun analyzeDocument(text: String, analysisType: String): String {
-        val cacheKey = "doc_analysis_${analysisType}_${text.hashCode()}"
+        val cacheKey = contentKey("doc_analysis:$analysisType",text)
         return AIHelper.withRetryAndTelemetry("analyzeDocument_$analysisType", cacheKey = cacheKey, cache = aiCache) {
             val systemPrompt = when (analysisType) {
                 "IDENTIFY_TYPE" -> "Você é um assistente especializado em análise de documentos. Identifique o tipo do documento (Edital, Livro, Apostila, Resumo, Lista de exercícios, etc.). Responda apenas com o tipo."
@@ -47,10 +47,9 @@ class DocumentAnalyzerService(
             }
 
             val response = try {
-                geminiClient.generateText(
-                    prompt = text.take(25000),
-                    systemInstruction = systemPrompt
-                )
+                synthesize(text,systemPrompt) { part, instruction ->
+                    geminiClient.generateText(prompt = part,systemInstruction = instruction)
+                }
             } catch (e: Exception) {
                 throw e.toAIError()
             }
@@ -151,7 +150,7 @@ class DocumentAnalyzerService(
     }
 
     private suspend fun analyzeSingleEditalChunk(chunk: String): EditalProgramResult {
-        val cacheKey = "edital_chunk_${chunk.hashCode()}"
+        val cacheKey = contentKey("edital_chunk",chunk)
         return AIHelper.withRetryAndTelemetry("analyzeSingleEditalChunk", maxRetries = 1, cacheKey = cacheKey, cache = aiCache) {
             val systemPrompt = """
                 Você é um especialista em análise de editais de concursos e vestibulares.
@@ -222,7 +221,7 @@ class DocumentAnalyzerService(
             if (response.isBlank()) {
                 throw AIError.Unknown("Não foi possível responder à pergunta sobre o documento.")
             }
-            response
+            if (documentText.length > 25_000) "Cobertura parcial · primeiros 25.000 caracteres.\n\n$response" else response
         }
     }
 }

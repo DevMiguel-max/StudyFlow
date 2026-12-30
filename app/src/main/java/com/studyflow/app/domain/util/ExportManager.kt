@@ -16,7 +16,7 @@ object ExportManager {
             }
             FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Não registrar dados ou exceções externas.
             null
         }
     }
@@ -29,7 +29,7 @@ object ExportManager {
             }
             FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Não registrar dados ou exceções externas.
             null
         }
     }

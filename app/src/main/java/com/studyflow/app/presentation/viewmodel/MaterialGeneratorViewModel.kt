@@ -72,7 +72,7 @@ class MaterialGeneratorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("MaterialGeneratorVM", "Erro ao gerar resumo", e)
+                Log.e("MaterialGeneratorVM", "Erro ao gerar resumo")
                 _state.value = _state.value.copy(error = e.message ?: "Erro ao gerar resumo.")
             } finally {
                 _state.value = _state.value.copy(isGenerating = false)
@@ -102,7 +102,7 @@ class MaterialGeneratorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("MaterialGeneratorVM", "Erro ao gerar flashcards", e)
+                Log.e("MaterialGeneratorVM", "Erro ao gerar flashcards")
                 _state.value = _state.value.copy(error = e.message ?: "Erro ao gerar flashcards.")
             } finally {
                 _state.value = _state.value.copy(isGenerating = false)
@@ -121,18 +121,20 @@ class MaterialGeneratorViewModel(
             val actualDifficulty = if (difficulty == "ADAPTATIVO") getAdaptiveDifficulty(subjectName) else difficulty
             
             try {
-                val questions = service.generateQuestions(sourceText, count, actualDifficulty, subjectId, subjectName)
+                val questions = service.generateQuestions(sourceText, count, actualDifficulty, subjectId, subjectName, type)
                 
                 if (questions.isEmpty()) {
                     _state.value = _state.value.copy(error = "Não foi possível gerar as questões.")
                 } else {
-                    repository.insertQuestions(questions)
-                    _state.value = _state.value.copy(generatedQuestions = questions)
+                    val saved = studyFlowRepository.transaction {
+                        questions.map { it.copy(id = repository.insertQuestion(it).toInt()) }
+                    }
+                    _state.value = _state.value.copy(generatedQuestions = saved)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("MaterialGeneratorVM", "Erro ao gerar questões", e)
+                Log.e("MaterialGeneratorVM", "Erro ao gerar questões")
                 _state.value = _state.value.copy(error = e.message ?: "Erro ao gerar questões.")
             } finally {
                 _state.value = _state.value.copy(isGenerating = false)
@@ -147,7 +149,7 @@ class MaterialGeneratorViewModel(
     }
 
     fun getAdaptiveDifficulty(subjectName: String): String {
-        val subjectQuestions = savedQuestions.value.filter { it.subject == subjectName && it.isAnswered }
+        val subjectQuestions = savedQuestions.value.filter { it.subject == subjectName && it.isAnswered && it.type != "OPEN" }
         if (subjectQuestions.size < 3) return "MÉDIO"
         val recent = subjectQuestions.sortedByDescending { it.createdAt }.take(5)
         val correctCount = recent.count { it.wasCorrect }
@@ -163,12 +165,20 @@ class MaterialGeneratorViewModel(
         _state.value = MaterialGeneratorState()
     }
     
+    fun editMaterial(item: GeneratedMaterial,text: String) {
+        if (text.isNotBlank()) viewModelScope.launch { repository.insertMaterial(item.copy(content = text)) }
+    }
+
     fun answerQuestion(question: GeneratedQuestion, selectedAnswer: String) {
+        if (question.isAnswered || question.id <= 0 || selectedAnswer.isBlank()) return
         viewModelScope.launch {
-            val wasCorrect = question.correctAnswer.trim().equals(selectedAnswer.trim(), ignoreCase = true) || 
-                             question.correctAnswer.contains(selectedAnswer, ignoreCase = true)
-            val updated = question.copy(isAnswered = true, wasCorrect = wasCorrect)
-            repository.updateQuestion(updated)
+            val right = question.type != "OPEN" && selectedAnswer == question.correctAnswer
+            if (studyFlowRepository.recordAnswer(question.id, selectedAnswer, right)) {
+                val updated = question.copy(isAnswered = true,wasCorrect = right,selectedAnswer = selectedAnswer)
+                _state.value = _state.value.copy(generatedQuestions = _state.value.generatedQuestions.map {
+                    if (it.id == updated.id) updated else it
+                })
+            }
         }
     }
 }

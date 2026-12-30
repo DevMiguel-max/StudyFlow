@@ -33,7 +33,7 @@ object DocumentTextExtractor {
         try {
             PDFBoxResourceLoader.init(context)
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Não registrar dados ou exceções externas.
         }
     }
 

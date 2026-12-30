@@ -14,7 +14,7 @@ class MaterialGeneratorService(
 ) {
     
     suspend fun generateMaterial(sourceText: String, type: String, options: Map<String, String> = emptyMap()): String {
-        val cacheKey = "material_${type}_${sourceText.hashCode()}"
+        val cacheKey = contentKey("material:$type",sourceText,options,geminiClient.defaultModelName)
         return AIHelper.withRetryAndTelemetry("generateMaterial", cacheKey = cacheKey, cache = aiCache) {
             val systemPrompt = when (type) {
                 "SUMMARY_QUICK" -> "Crie um resumo rápido (máximo 150 palavras) do texto a seguir, focando apenas nos pontos cruciais."
@@ -30,13 +30,10 @@ class MaterialGeneratorService(
             }
             
             val language = options["language"] ?: "português"
-            val fullPrompt = "$systemPrompt\n\nResponda em $language.\n\nTexto original:\n${sourceText.take(15000)}"
-
             val response = try {
-                geminiClient.generateText(
-                    prompt = fullPrompt,
-                    systemInstruction = systemPrompt
-                )
+                synthesize(sourceText, "$systemPrompt Responda em $language.") { part, instruction ->
+                    geminiClient.generateText(prompt = part, systemInstruction = instruction)
+                }
             } catch (e: Exception) {
                 throw e.toAIError()
             }
@@ -48,7 +45,6 @@ class MaterialGeneratorService(
     }
 
     suspend fun generateFlashcards(sourceText: String, count: Int, difficulty: String, subjectId: Int, subjectName: String): List<Flashcard> {
-        val cacheKey = "flashcards_${difficulty}_${sourceText.hashCode()}"
         return AIHelper.withRetryAndTelemetry("generateFlashcards", cache = aiCache) {
             val systemPrompt = """
                 Gere $count flashcards baseados no texto fornecido, com nível de dificuldade '$difficulty'.
@@ -77,81 +73,28 @@ class MaterialGeneratorService(
                 throw AIError.Unknown("Resposta vazia da IA ao gerar flashcards.")
             }
             
-            val cleanJson = responseText.substringAfter("[").substringBeforeLast("]")
-            val finalJsonStr = "[$cleanJson]"
-            
-            val jsonArray = Json.parseToJsonElement(finalJsonStr).jsonArray
-            jsonArray.map { element ->
-                val obj = element.jsonObject
-                Flashcard(
-                    subjectId = subjectId,
-                    question = obj["question"]?.jsonPrimitive?.content ?: "",
-                    answer = obj["answer"]?.jsonPrimitive?.content ?: "",
-                    category = obj["category"]?.jsonPrimitive?.content,
-                    topic = obj["topic"]?.jsonPrimitive?.content,
-                    difficulty = difficulty,
-                    source = "Gerado via IA",
-                    nextReviewDate = System.currentTimeMillis()
-                )
+            MaterialParser.cards(responseText,count).map { card ->
+                Flashcard(subjectId = subjectId,question = card.question,answer = card.answer,
+                    category = card.category,topic = card.topic,difficulty = difficulty,
+                    source = "Gerado via IA",nextReviewDate = System.currentTimeMillis())
             }
         }
     }
 
-    suspend fun generateQuestions(sourceText: String, count: Int, difficulty: String, subjectId: Int, subjectName: String): List<GeneratedQuestion> {
-        return AIHelper.withRetryAndTelemetry("generateQuestions", cache = aiCache) {
-            val systemPrompt = """
-                Gere $count questões de múltipla escolha baseadas no texto, nível de dificuldade '$difficulty'.
-                Cada questão deve ter 5 alternativas (de A a E).
-                Retorne APENAS um array JSON válido no formato:
-                [
-                  {
-                    "text": "Enunciado da questão",
-                    "options": ["Opção A", "Opção B", "Opção C", "Opção D", "Opção E"],
-                    "correctAnswerIndex": 0, // 0 a 4
-                    "explanation": "Explicação da resposta",
-                    "topic": "Tópico específico"
-                  }
-                ]
-                Não adicione crases Markdown (` ```json `), responda apenas com o JSON cru.
-            """.trimIndent()
-
-            val responseText = try {
-                geminiClient.generateText(
-                    prompt = "Texto:\n${sourceText.take(15000)}",
-                    systemInstruction = systemPrompt,
-                    temperature = 0.3f
-                )
-            } catch (e: Exception) {
-                throw e.toAIError()
-            }
-            if (responseText.isBlank()) {
-                throw AIError.Unknown("Resposta vazia da IA ao gerar questões.")
-            }
-            
-            val cleanJson = responseText.substringAfter("[").substringBeforeLast("]")
-            val finalJsonStr = "[$cleanJson]"
-            
-            val jsonArray = Json.parseToJsonElement(finalJsonStr).jsonArray
-            jsonArray.map { element ->
-                val obj = element.jsonObject
-                val optionsList = obj["options"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-                val optionsStr = kotlinx.serialization.json.JsonArray(optionsList.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
-                
-                val cIndex = obj["correctAnswerIndex"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-                val correctAns = optionsList.getOrNull(cIndex) ?: ""
-
-                GeneratedQuestion(
-                    type = "MULTIPLE_CHOICE",
-                    statement = obj["text"]?.jsonPrimitive?.content ?: "",
-                    options = optionsStr,
-                    correctAnswer = correctAns,
-                    explanation = obj["explanation"]?.jsonPrimitive?.content ?: "",
-                    difficulty = difficulty,
-                    subject = subjectName,
-                    topic = obj["topic"]?.jsonPrimitive?.content ?: "",
-                    source = "Gerado via IA"
-                )
-            }
+    suspend fun generateQuestions(sourceText: String, count: Int, difficulty: String, subjectId: Int,
+                                  subjectName: String, type: String): List<GeneratedQuestion> {
+        require(subjectId > 0)
+        val format = when (type) {
+            "VERDADEIRO/FALSO" -> "Afirmação. Inclua correct (booleano)."
+            "DISSERTATIVA" -> "Pergunta aberta. Inclua reference (resposta de referência para autoavaliação)."
+            "MÚLTIPLA ESCOLHA" -> "Inclua options (5 textos distintos) e correctAnswerIndex (inteiro de 0 a 4)."
+            else -> throw AIError.InvalidResponse()
+        }
+        return AIHelper.withRetryAndTelemetry("generateQuestions",cache = aiCache) {
+            val raw = geminiClient.generateText(
+                prompt = sourceText.take(15_000),
+                systemInstruction = "Gere um array JSON de $count questões em português de nível $difficulty. Cada objeto tem text, explanation e topic (strings). $format Retorne só JSON.")
+            MaterialParser.questions(raw,count,type,difficulty,subjectName)
         }
     }
 }

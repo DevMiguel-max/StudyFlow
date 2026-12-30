@@ -35,6 +35,8 @@ fun MaterialGeneratorScreen(
     privacyManager: PrivacyManager = koinInject()
 ) {
     val state by viewModel.state.collectAsState()
+    val questions by viewModel.savedQuestions.collectAsState()
+    val materials by viewModel.savedMaterials.collectAsState()
     val documents by viewModel.analyzedDocuments.collectAsState()
     val subjects by viewModel.subjects.collectAsState()
     val aiConsentGranted by privacyManager.aiConsentGranted.collectAsState(initial = false)
@@ -99,6 +101,24 @@ fun MaterialGeneratorScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                var history by remember { mutableStateOf(false) }
+                TextButton(onClick = { history = !history }) { Text(if (history) "Fechar histórico" else "Histórico de materiais e questões") }
+                if (selectedTab == 1 || selectedTab == 2) Text("Cartões e questões usam até os primeiros 15.000 caracteres.")
+                if (history) {
+                    Text("Mapas mentais são textos hierárquicos. Questões salvas ficam na aba Questões.")
+                    materials.forEach { item ->
+                        key(item.id) {
+                            var opened by remember { mutableStateOf(false) }
+                            TextButton(onClick = { opened = !opened }) { Text(item.title) }
+                            if (opened) {
+                                var content by remember(item.content) { mutableStateOf(item.content) }
+                                OutlinedTextField(value = content,onValueChange = { content = it })
+                                TextButton(onClick = { viewModel.editMaterial(item,content) }) { Text("Salvar alterações") }
+                                TextButton(onClick = { viewModel.deleteMaterial(item) }) { Text("Excluir material") }
+                            }
+                        }
+                    }
+                }
                 // Fonte
                 Text("Fonte de Conteúdo", style = MaterialTheme.typography.titleMedium)
                 
@@ -213,7 +233,7 @@ fun MaterialGeneratorScreen(
                                     }
                                 }
                             },
-                            generatedQuestions = state.generatedQuestions,
+                            generatedQuestions = if (history || state.generatedQuestions.isEmpty()) questions else state.generatedQuestions,
                             onAnswer = { q, a -> viewModel.answerQuestion(q, a) }
                         )
                         3 -> MindMapTab(
@@ -393,20 +413,22 @@ fun QuestionsTab(
                     } catch(e: Exception) { emptyList() }
                     optionsList.forEach { opt ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { if (!q.isAnswered) onAnswer(q, opt) }) {
-                            RadioButton(selected = false, onClick = { if (!q.isAnswered) onAnswer(q, opt) }, enabled = !q.isAnswered)
+                            RadioButton(selected = q.selectedAnswer == opt, onClick = { if (!q.isAnswered) onAnswer(q, opt) }, enabled = !q.isAnswered)
                             Text(opt, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
-                    if (optionsList.isEmpty() && !q.isAnswered) {
-                        Button(onClick = { onAnswer(q, "Resposta dissertativa enviada") }) {
+                    if (q.type == "OPEN" && !q.isAnswered) {
+                        var answer by remember(q.id) { mutableStateOf("") }
+                        OutlinedTextField(value = answer,onValueChange = { answer = it },label = { Text("Sua resposta") })
+                        Button(onClick = { onAnswer(q,answer) },enabled = answer.isNotBlank()) {
                             Text("Ver Resposta e Explicação")
                         }
                     }
                     if (q.isAnswered) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(if (q.wasCorrect) "✅ Resposta Correta!" else "❌ Resposta Incorreta", color = if (q.wasCorrect) androidx.compose.ui.graphics.Color.Green else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+                        if (q.type == "OPEN") Text("Autoavaliação · ${q.selectedAnswer.orEmpty()}") else Text(if (q.wasCorrect) "✅ Resposta Correta!" else "❌ Resposta Incorreta", color = if (q.wasCorrect) androidx.compose.ui.graphics.Color.Green else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Resposta Correta: ${q.correctAnswer}", color = MaterialTheme.colorScheme.primary)
+                        Text("Referência · ${q.correctAnswer}", color = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(4.dp))
                         dev.jeziellago.compose.markdowntext.MarkdownText(markdown = "**Explicação:**\n${q.explanation}")
                     }

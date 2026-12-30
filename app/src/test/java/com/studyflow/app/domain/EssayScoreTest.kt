@@ -135,7 +135,7 @@ class EssayScoreTest {
     }
 
     @Test
-    fun correctEssay_withCompetencyAbove200_clampsTo200AndRecalculatesSum() = runBlocking {
+    fun correctEssay_withCompetencyAbove200_rejectsInvalidScale() = runBlocking {
         // Simula resposta da IA onde a competência 1 veio como 250 (acima do limite do ENEM de 200)
         val jsonWithInvalidScore = sampleValidJson().replace(
             "\"comp1\": {\n    \"score\": 160",
@@ -146,20 +146,10 @@ class EssayScoreTest {
             mockGeminiClient.generateText(any(), any(), any(), any(), any())
         } returns jsonWithInvalidScore
 
-        val result = service.correctEssay(
-            modelName = "gemini-2.5-flash",
-            temperature = 0.3f,
-            essayText = "Texto...",
-            themeTitle = "Tema...",
-            motivationalTexts = "Motivadores..."
-        )
-
-        // Comportamento correto implementado:
-        // AIEssayCorrectorService limita cada competência a 0..200 e recalcula totalScore
-        assertEquals(200, result.comp1.score)
-        val calculatedSum = result.comp1.score + result.comp2.score + result.comp3.score + result.comp4.score + result.comp5.score
-        assertEquals(880, calculatedSum)
-        assertEquals(calculatedSum, result.totalScore)
+        val failure = runCatching {
+            service.correctEssay("gemini-test",0.3f,"Texto...","Tema...","Motivadores...")
+        }.exceptionOrNull()
+        org.junit.Assert.assertTrue(failure is com.studyflow.app.domain.ai.AIError.InvalidResponse)
     }
 
     @Test

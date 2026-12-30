@@ -95,7 +95,7 @@ fun EssayResultScreen(
                     compDetails = json.decodeFromString(correction.competenciesDetailsJson)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Não registrar dados ou exceções externas.
             }
 
             Column(

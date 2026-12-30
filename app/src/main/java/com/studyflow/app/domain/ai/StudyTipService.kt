@@ -104,7 +104,7 @@ class StudyTipService(
             lastCachedDayOfYear = currentDayOfYear
             parsedTip
         } catch (e: Exception) {
-            Log.w(TAG, "Falha ao consultar Gemini para dica do dia. Usando dica curada de fallback.", e)
+            if (e is kotlinx.coroutines.CancellationException) throw e
             val fallbackIndex = (currentDayOfYear + if (forceRefresh) (1..5).random() else 0) % fallbackTips.size
             val fallback = fallbackTips[fallbackIndex.coerceIn(0, fallbackTips.lastIndex)]
             cachedTip = fallback

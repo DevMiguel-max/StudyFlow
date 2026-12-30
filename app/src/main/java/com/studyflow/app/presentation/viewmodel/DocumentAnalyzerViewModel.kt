@@ -130,7 +130,7 @@ class DocumentAnalyzerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("DocumentAnalyzerVM", "Erro ao processar documento", e)
+                Log.e("DocumentAnalyzerVM", "Erro ao processar documento")
                 _state.value = _state.value.copy(error = e.localizedMessage ?: e.message ?: "Falha no processamento do documento.")
             } finally {
                 _state.value = _state.value.copy(isProcessing = false)
@@ -166,7 +166,7 @@ class DocumentAnalyzerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("DocumentAnalyzerVM", "Erro ao gerar resumo", e)
+                Log.e("DocumentAnalyzerVM", "Erro ao gerar resumo")
                 _state.value = _state.value.copy(error = e.message ?: "Falha ao gerar resumo.")
             } finally {
                 _state.value = _state.value.copy(isProcessing = false)
